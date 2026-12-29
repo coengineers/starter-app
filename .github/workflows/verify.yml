@@ -1,0 +1,69 @@
+name: Verify app
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  # A draft waits, so it uses no minutes until it is ready to look at.
+  # The quick half: formatting, types, unit tests, a build, the secret scan and the package audit.
+  source:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verify:source
+  # The slow half: the online build and the app on a laptop and a phone, against a test database.
+  verify:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.72.7
+      - run: pnpm install --frozen-lockfile
+      - name: Start the test database (tries three image stores if one is busy)
+        run: |
+          for registry in public.ecr.aws ghcr.io docker.io; do
+            if SUPABASE_INTERNAL_IMAGE_REGISTRY=$registry node scripts/supabase-cli.mjs start > /tmp/app-supabase-start.log 2>&1; then exit 0; fi
+            echo "Could not start from $registry:"
+            grep -v -i -E 'key|secret|jwt' /tmp/app-supabase-start.log | tail -3
+            node scripts/supabase-cli.mjs stop --no-backup > /dev/null 2>&1 || true
+            sleep 15
+          done
+          exit 1
+      - run: pnpm verify:online
+      - run: pnpm run setup
+      - name: Read the browser version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | tr -d ' ')" >> "$GITHUB_OUTPUT"
+      # The browser is kept between runs and downloaded again only when its version changes.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - name: Install the browser
+        timeout-minutes: 8
+        run: pnpm exec playwright install --with-deps chromium
+      # The app's own doorway serves the built pages, so build them before the browser tests start it.
+      - run: pnpm build
+      - run: pnpm verify:browsers
+      - if: always()
+        run: node scripts/supabase-cli.mjs stop

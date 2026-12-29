@@ -1,0 +1,52 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Cloudflare uses your app's own name when it builds. Your assistant sets the name here in Week 14.
+  // The live app has the same name with -live on the end.
+  "name": "your-app",
+  "main": "apps/api/src/index.ts",
+  "compatibility_date": "2026-09-20",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": true,
+  "assets": {
+    "directory": "./dist/web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  // These settings are for the checks on GitHub only. The build writes the real ones
+  // into its own copy of this file (scripts/online/prepare.mjs).
+  "vars": {
+    "APP_ENV": "local",
+    "APP_ORIGIN": "http://127.0.0.1:4310",
+    "APP_SIGN_UP": true,
+    "SUPABASE_URL": "http://127.0.0.1:58321",
+    "SUPABASE_PUBLISHABLE_KEY": "configure-with-pnpm-setup",
+    "APP_KEYS": [
+      "SUPABASE_SECRET_KEY",
+      "STRIPE_SECRET_KEY",
+      "ELEVENLABS_API_KEY",
+    ],
+  },
+  "ai": { "binding": "AI" },
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false,
+      "head_sampling_rate": 1,
+    },
+  },
+  // A change's own address. It takes nothing from the settings above.
+  "previews": {
+    "vars": { "APP_ENV": "local" },
+    "ai": { "binding": "AI" },
+  },
+  "env": {
+    "live": {
+      "preview_urls": false,
+      "vars": { "APP_ENV": "live" },
+      "ai": { "binding": "AI" },
+    },
+  },
+}

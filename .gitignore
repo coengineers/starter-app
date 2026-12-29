@@ -1,0 +1,15 @@
+node_modules/
+dist/
+.env*
+!.env.example
+.dev.vars*
+.prod.vars*
+.wrangler/
+supabase/.temp/
+supabase/.branches/
+test-results/
+playwright-report/
+.local/
+.online/
+*.tsbuildinfo
+worker-configuration.d.ts
