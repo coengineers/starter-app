@@ -103,7 +103,7 @@ function checkLiveDoors(settings, course, values) {
 
 const partReady = (app) => {
   const stop = new Stop(
-    `The ${app} database is only part ready, so sign-in may not work. Press Retry build. If it stops here again, bring this line to office hours.`,
+    `The ${app} database is only part ready, so sign-in may not work. Press Retry build. If it stops here again, paste this line to your assistant and ask what to try next.`,
   );
   stop.partWay = true;
   return stop;
@@ -303,7 +303,7 @@ if (
     say(
       error instanceof Stop
         ? error.message
-        : "This build stopped before it finished. Press Retry build. If it stops again, bring this line to office hours.",
+        : "This build stopped before it finished. Press Retry build. If it stops again, paste this line to your assistant and ask what to try next.",
     );
     if (!error.partWay) say("Your main address has not changed.");
     process.exitCode = 1;

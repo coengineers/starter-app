@@ -146,7 +146,7 @@ export async function compare(client, migrations, { change, staging } = {}) {
   const known = new Map(kept.rows.map((row) => [row.version, row]));
   if (applied.some((version) => !known.has(version)))
     throw new Stop(
-      "A database change ran without a record of its file. Nothing was changed. Bring this line to office hours.",
+      "A database change ran without a record of its file. Nothing was changed. Paste this line to your assistant and ask what to try next.",
     );
   const onMain = (version) => known.get(version)?.on_main;
   const waiting = migrations.filter(
@@ -229,7 +229,7 @@ export async function clearPractice(client, { rebuild = false } = {}) {
   const strange = things.filter(({ name }) => !ours.has(name));
   if (rows[0].others || strange.length)
     throw new Stop(
-      `Your practice records need clearing, but the database holds ${strange.length ? `something this app didn't make: ${strange.map(({ name }) => name).join(", ")}` : "an account this app didn't make"}. Nothing was cleared. Bring this line to office hours.`,
+      `Your practice records need clearing, but the database holds ${strange.length ? `something this app didn't make: ${strange.map(({ name }) => name).join(", ")}` : "an account this app didn't make"}. Nothing was cleared. Paste this line to your assistant and ask what to try next.`,
     );
   let records = 0;
   for (const { name } of things.filter((thing) => thing.records))

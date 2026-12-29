@@ -38,7 +38,7 @@ export async function compareLive(client, migrations) {
     )
   )
     throw new Stop(
-      "This version is missing a database change that your live app already has. Your live database was not changed. To go back a version, press Rollback in Cloudflare. Then bring this line to office hours.",
+      "This version is missing a database change that your live app already has. Your live database was not changed. To go back a version, press Rollback in Cloudflare. Then paste this line to your assistant and ask what to try next.",
     );
   return {
     // A build counts as the first until one has finished. The app has never run by then, so nothing

@@ -42,7 +42,7 @@ export const brand = {
   filesCardLink: "Explore your files",
   guideCardHeading: "See what comes next",
   guideCardDescription:
-    "Understand what’s included and how this becomes an app for your business.",
+    "Find out how to set up your account, keep files and get help.",
   guideCardLink: "Read the short guide",
   homeBannerHeading: "Yours from the beginning.",
   homeBannerDescription:
@@ -65,34 +65,34 @@ export const brand = {
   sidebarEdition: "Base app",
   mainFooter: "Your starting point. Made to become your own.",
   guideDescription:
-    "You don’t need to understand the code to understand your starting point.",
-  guideIntroHeading: "A foundation for your business app",
+    "Set up your account and learn how to save and download files.",
+  guideIntroHeading: "What’s private?",
   guideIntroDescription:
-    "This is the starting structure you’ll build on. It gives you a working account, a private place for files and space for your first useful customer experience.",
-  guideBannerHeading: "The same starting point. Different businesses.",
+    "Other members can’t see your account details or the files you add.",
+  guideBannerHeading: "Sharing a device?",
   guideBannerDescription:
-    "Your own business can begin here. Product features come later, when your product brief calls for them.",
+    "Press Sign out when you finish. Any files you download stay on the device.",
   guideSupportHeading: "Something not working?",
   guideSupportDescription:
-    "Try the action again. If it still fails, tell your assistant what you expected, what happened and any error shown. Keep passwords and private information out of screenshots.",
-  guideSupportContact: "If you’re still stuck, bring it to office hours.",
+    "Try again. If it still fails, note what you expected and any error message. Leave out passwords and private details, even in screenshots.",
+  guideSupportContact: "Tell the person who runs this app what happened.",
   guideEyebrow: "GETTING STARTED",
   guideHeading: "Start small. Make it yours.",
   guideSteps: [
     [
       "01",
-      "Try the essentials",
-      "Add your name in My account. Upload a file, download it, then sign out and back in. Your saved work should still be here.",
+      "Choose your name",
+      "Open My account, enter the name you’d like to use and press Save changes.",
     ],
     [
       "02",
-      "Decide who you’re helping",
-      "Start from your app plan. Describe the person, the problem and the one useful thing they should be able to do.",
+      "Add a file",
+      "Open My files, press Add a file and choose a document or image up to 2 MB.",
     ],
     [
       "03",
-      "Build one useful journey",
-      "Ask your assistant for one small change. Try it on your phone before you approve it.",
+      "Download a copy",
+      "In My files, press the down arrow beside the file to save a copy on your device.",
     ],
   ] as [string, string, string][],
   practiseEyebrow: "PRACTISE",
@@ -107,7 +107,7 @@ export const brand = {
   accountNameHint: "This is how we’ll greet you in your workspace.",
   accountHelpHeading: "Only the essentials.",
   accountHelpDescription:
-    "You don’t need a finished business plan to begin. A name is enough for now.",
+    "A first name or nickname is enough. You can change it here at any time.",
   accountEyebrow: "MY ACCOUNT",
   accountPrivacyNote: "Your account details are private to you.",
   accountHeading: "A space that feels like you.",

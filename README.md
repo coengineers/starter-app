@@ -2,7 +2,7 @@
 
 This is the app you build on from Week 14. It has sign-in, a home page, an account page and private files. It runs online, so there is nothing to install.
 
-Your task in Build Now takes you through the set-up and each week after it.
+Your prompt for each day or week takes you through the set-up and what comes after it.
 
 ## See a change
 
@@ -46,6 +46,6 @@ To go back a version, open the live app in Cloudflare, then **Deployments**. Pre
 | Your practice database may be asleep        | Open Supabase, choose your project and press **Resume project**. Wait two minutes |
 | A build failed                              | Your main address has not changed. Tell your assistant                            |
 | Your practice records were made fresh       | A change was undone, so practice started again. Sign in as before                 |
-| Your assistant says it couldn't finish this | Bring its message to office hours                                                 |
+| Your assistant says it couldn't finish this | Paste the line about what went wrong to your assistant and ask what to try next   |
 
 For whoever works on the code: [AGENTS.md](AGENTS.md) and the [documentation](docs/README.md).

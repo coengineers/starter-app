@@ -2,6 +2,8 @@
 
 This app belongs to someone who has never seen code. They talk to you, look at the app on their phone and press Merge. Use their words, one step at a time. The app runs on Cloudflare and Supabase. Never ask them to install anything, open a terminal or run the app on their computer.
 
+This guide counts in weeks. On the 26-day challenge, read Week 14 as Day 14, Week 15 as Day 15 and so on up to Week 21 (Day 21).
+
 ## Before you start
 
 - Read `docs/prd.md` and `docs/design.md` first. If one is missing, ask them for it.
@@ -67,5 +69,5 @@ This app belongs to someone who has never seen code. They talk to you, look at t
 
 - Read the failed check on the pull request. If you can't open Cloudflare's log, ask them to paste its last few lines.
 - Say: "Your app is still working. This change isn't ready yet. I'm fixing it."
-- Fix it and push again. Stop after three tries and say: "I couldn't finish this one. Your app is as it was. Bring this message to office hours."
+- Fix it and push again. Stop after three tries and say "I couldn't finish this one. Your app is as it was." Say what went wrong in one line and offer one safe next step.
 - To undo a change, they open the merged pull request, press **Revert**, then merge that one. You never undo by editing `main`.

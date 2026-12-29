@@ -88,7 +88,7 @@ function stripe(key, row) {
     if (response.status === 404) return null;
     if (!response.ok)
       throw new Stop(
-        `Stripe couldn't finish this step (code ${response.status}). Press Retry build. If it stops here again, bring this line to office hours.`,
+        `Stripe couldn't finish this step (code ${response.status}). Press Retry build. If it stops here again, paste this line to your assistant and ask what to try next.`,
       );
     return response.json();
   }
