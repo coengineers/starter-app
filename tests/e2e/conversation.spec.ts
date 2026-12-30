@@ -92,9 +92,25 @@ async function open(
     const path = new URL(route.request().url()).pathname.slice(5);
     const body = route.request().postDataJSON();
     if (body) asked.push({ path, body });
-    if (path.startsWith("trpc"))
+    // One request can ask for several things. A page may ask for something these checks don't know,
+    // such as a new table. That one fails, as it would on a bad signal.
+    if (path.startsWith("trpc/"))
       return route.fulfill({
-        json: [{ result: { data: { displayName: "Member A" } } }],
+        status: 207,
+        json: path
+          .slice(5)
+          .split(",")
+          .map((name) =>
+            name === "profile"
+              ? { result: { data: { displayName: "Member A" } } }
+              : {
+                  error: {
+                    message: "We could not complete that request.",
+                    code: -32603,
+                    data: { code: "INTERNAL_SERVER_ERROR", httpStatus: 500 },
+                  },
+                },
+          ),
       });
     return path in answers
       ? route.fulfill({ json: answers[path] })
