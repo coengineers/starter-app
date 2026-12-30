@@ -63,7 +63,7 @@ export const rows = {
   live: {
     LIVE_DATABASE_URL: databaseUrl,
     LIVE_PUBLISHABLE_KEY: publishableKey,
-    // A coach's app lets people in by a link, and has one person who runs it.
+    // A coach's app lets people in by a link, so it must know who runs it. An Everyday app may say.
     LIVE_SECRET_KEY: { ...secretKey, needed: (course) => course === "coach" },
     LIVE_OWNER_EMAIL: {
       needed: (course) => course === "coach",

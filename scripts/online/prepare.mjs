@@ -215,10 +215,17 @@ async function live({ root, say, online, worker, change, values }) {
         plan,
         touched,
       });
-      // Anyone can join an Everyday app, so an email there doesn't prove who runs it.
-      if (online.course === "coach")
-        await setOwner(client, values.LIVE_OWNER_EMAIL, { door: true });
-      else await setOwner(client, null);
+      // Anyone can join an Everyday app, so an email there proves who runs it only when Supabase
+      // makes people confirm theirs. is_owner() checks that the person has.
+      const proves =
+        online.course === "coach" || settings.mailer_autoconfirm === false;
+      if (values.LIVE_OWNER_EMAIL && !proves)
+        say(
+          `Nobody can open the screens only you should see yet, because email confirmation is off. ${turnOnConfirm}`,
+        );
+      await setOwner(client, (proves && values.LIVE_OWNER_EMAIL) || null, {
+        door: online.course === "coach",
+      });
       await finishLive(client);
     } catch {
       throw partReady("live");

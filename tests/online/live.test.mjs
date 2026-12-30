@@ -50,16 +50,20 @@ const settings = () => JSON.parse(readFile("wrangler.jsonc"));
 
 // The checks' Supabase lets anyone sign up. This says what a learner's says once that is turned off.
 const realFetch = globalThis.fetch;
-const signUpsAre = (on) => {
+const signUpsAre = (on, confirm) => {
   globalThis.fetch = async (address, ...rest) => {
     const response = await realFetch(address, ...rest);
     return String(address).endsWith("/auth/v1/settings") && response.ok
-      ? Response.json({ ...(await response.json()), disable_signup: !on })
+      ? Response.json({
+          ...(await response.json()),
+          disable_signup: !on,
+          ...(confirm !== undefined && { mailer_autoconfirm: !confirm }),
+        })
       : response;
   };
 };
-const build = (course = "coach", more = {}) => {
-  signUpsAre(course === "everyday");
+const build = (course = "coach", more = {}, confirm = undefined) => {
+  signUpsAre(course === "everyday", confirm);
   // Each build in Cloudflare starts from the files as they are in GitHub, with the name a learner
   // gave their app.
   writeFileSync(
@@ -352,17 +356,52 @@ test("a live app that holds a person's record is never treated as empty", async 
   }
 });
 
-test("an Everyday live app lets people join, and nobody there is the owner", async () => {
+test("an Everyday live app lets people join, and only a confirmed email can run it", async () => {
   await emptyProject(db);
-  await build("everyday");
+  const owner = async () =>
+    (await db.query("select email, has_door, door_open from public.app_owner"))
+      .rows;
+  const nobody = [{ email: null, has_door: false, door_open: true }];
+  const learner = [{ ...nobody[0], email: env.LIVE_OWNER_EMAIL }];
+
+  await build("everyday", {}, true);
   const { vars } = settings();
   assert.equal(vars.APP_ENV, "live");
   assert.equal(vars.APP_SIGN_UP, true);
   assert.doesNotMatch(readFile("apps/web/index.html"), /noindex/);
-  const { rows } = await db.query(
-    "select email, has_door, door_open from public.app_owner",
-  );
-  assert.deepEqual(rows, [{ email: null, has_door: false, door_open: true }]);
+  assert.deepEqual(await owner(), learner);
+
+  // A stranger can type the learner's email. Until it is confirmed, it opens nothing.
+  const id = await addByHand("owner@example.test");
+  const runs = async (confirmed) => {
+    await db.query(
+      "update auth.users set email_confirmed_at = case when $2 then now() end where id = $1",
+      [id, confirmed],
+    );
+    await db.query("begin");
+    try {
+      await db.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: id, role: "authenticated" }),
+      ]);
+      await db.query("set local role authenticated");
+      return (await db.query("select public.is_owner() as yes")).rows[0].yes;
+    } finally {
+      await db.query("rollback");
+    }
+  };
+  assert.equal(await runs(false), false);
+  assert.equal(await runs(true), true);
+
+  // With Confirm email off, an email proves nothing, so nobody runs it.
+  said.length = 0;
+  await build("everyday", {}, false);
+  assert.deepEqual(await owner(), nobody);
+  assert.match(said.join("\n"), /Confirm email/);
+  assert.equal(await runs(true), false);
+
+  // The email is a choice. Without it the app still goes live.
+  await build("everyday", { LIVE_OWNER_EMAIL: "" }, true);
+  assert.deepEqual(await owner(), nobody);
 });
 
 test("someone saving at that moment doesn't stop a change that only adds", async () => {
