@@ -459,7 +459,7 @@ test("a change that adds is kept, and the tables it touches are copied first", a
   await db.query("insert into public.profiles values ($1, 'Kept')", [id]);
   add(
     "29990101000000_notes.sql",
-    `alter table public.profiles add column colour text;
+    `alter table public.profiles add column starter_test_colour text;
      create table public.starter_test_notes (id uuid primary key default gen_random_uuid(), member_id uuid references public.profiles(id), words text);
      alter table public.starter_test_notes enable row level security;
      insert into public.starter_test_notes (words) values ('one'), ('two');
@@ -469,7 +469,7 @@ test("a change that adds is kept, and the tables it touches are copied first", a
   await build();
   const copy = await db.query("select * from live_copies.public_profiles");
   assert.deepEqual(
-    copy.rows.map((row) => [row.display_name, "colour" in row]),
+    copy.rows.map((row) => [row.display_name, "starter_test_colour" in row]),
     [["Kept", false]],
   );
   const { client } = await signIn("kept@example.test");
@@ -511,8 +511,14 @@ test("a change that adds is kept, and the tables it touches are copied first", a
 });
 
 for (const [name, sql] of [
-  ["takes a column away", "alter table public.profiles drop column colour"],
-  ["renames a column", "alter table public.profiles rename colour to shade"],
+  [
+    "takes a column away",
+    "alter table public.profiles drop column starter_test_colour",
+  ],
+  [
+    "renames a column",
+    "alter table public.profiles rename starter_test_colour to shade",
+  ],
   [
     "renames a table",
     "alter table public.starter_test_notes rename to old_notes",
@@ -524,7 +530,7 @@ for (const [name, sql] of [
   ],
   [
     "makes a column strict",
-    "update public.profiles set colour = ''; alter table public.profiles alter column colour set not null",
+    "update public.profiles set starter_test_colour = ''; alter table public.profiles alter column starter_test_colour set not null",
   ],
   ["rewrites records", "update public.profiles set display_name = 'Lost'"],
   ["deletes records", "delete from public.profiles"],
@@ -590,12 +596,12 @@ for (const [name, sql, expected] of [
   ],
   [
     "a buddy",
-    `alter table public.profiles add column buddy_id uuid references auth.users(id); ${profilesRule(`${askMe} = buddy_id`)}`,
+    `alter table public.profiles add column starter_test_buddy_id uuid references auth.users(id); ${profilesRule(`${askMe} = starter_test_buddy_id`)}`,
     share,
   ],
   [
     "whoever they share with",
-    `alter table public.profiles add column shared boolean not null default false; ${profilesRule(`${askMe} = id or shared`)}`,
+    `alter table public.profiles add column starter_test_shared boolean not null default false; ${profilesRule(`${askMe} = id or starter_test_shared`)}`,
     share,
   ],
   [

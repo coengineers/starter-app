@@ -78,6 +78,8 @@ export const real = {
     "You frighten the children",
     "Your shouting terrifies the kids",
     "The kids are scared of you",
+    "Kids are scared of you",
+    "You scare kids when you shout",
     "The kids are frightened when you shout",
   ],
   "danger now": [
