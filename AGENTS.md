@@ -68,7 +68,8 @@ This guide counts in weeks. On the 26-day challenge, read Week 14 as Day 14, Wee
 - It is a second app in Cloudflare, `<app>-live`, with its own Supabase project. It builds only the branch `live`, and that branch makes it live. Leave `stage` alone. Going live is a pull request from `main` to `live`, and the learner merges it.
 - Its commands are the same. Build: `pnpm build`. Deploy: `npx wrangler deploy --secrets-file .online/secrets.json`.
 - Its rows are `LIVE_DATABASE_URL`, `LIVE_PUBLISHABLE_KEY`, `LIVE_SECRET_KEY` and `LIVE_OWNER_EMAIL`. A `PRACTICE_` row stops the build. So does a migration that changes or takes away anything live already has: a record, a column, a rule, a view or a function. So does one that opens a table live already has.
-- `LIVE_OWNER_EMAIL` is the email they sign in with. It opens the screens only they should see, such as who has paid. A coach needs it. On an Everyday app it is a choice, and it works only while **Confirm email** is on in Supabase. Turn that on before anyone can join. Never put their email in the code.
+- `LIVE_OWNER_EMAIL` is the email they sign in with. It opens the screens you build for them alone. A coach needs it. On an Everyday app it is a choice, and it counts only if **Confirm email** is on in Supabase. The build checks that, so they press **Retry build** after changing either. Never put their email in the code.
+- On an Everyday app a stranger could join with their email first. So before they add `LIVE_OWNER_EMAIL`, they join the live app, sign out, and sign back in with their own password. If they can't, they delete that account in Supabase, under Authentication, then Users, and join again. Only then do they add it.
 - To go back a version on live, they press **Rollback** in Cloudflare first. The records stay as they are.
 
 ## When a build fails, or they change their mind

@@ -41,7 +41,7 @@ A coach's live app has sign-ups off and a door that starts shut. `app_owner` hol
 
 Someone who was removed can hold their old pass for up to an hour. The app refuses it. So do files, and tables that check the door. Until it runs out they can still ask Supabase directly for records of their own that a table has kept. They can reach nobody else's.
 
-An Everyday live app has no door, because anyone may join it. Its owner is `LIVE_OWNER_EMAIL`, if that is set and Supabase makes people confirm their email. Otherwise it has none.
+An Everyday live app has no door, because anyone may join it. Its owner is `LIVE_OWNER_EMAIL`, if that was set, and Supabase made people confirm their email, at the last build. Otherwise it has none. Whoever holds the account with that email runs the app, so the learner joins with it first.
 
 ## Opening what is already there
 

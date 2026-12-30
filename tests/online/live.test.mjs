@@ -396,7 +396,11 @@ test("an Everyday live app lets people join, and only a confirmed email can run 
   said.length = 0;
   await build("everyday", {}, false);
   assert.deepEqual(await owner(), nobody);
-  assert.match(said.join("\n"), /Confirm email/);
+  // A stranger may have joined with that email already, so they check the account is theirs first.
+  assert.match(
+    said.join("\n"),
+    /Confirm email.*sign back in with your own password.*Retry build/,
+  );
   assert.equal(await runs(true), false);
 
   // The email is a choice. Without it the app still goes live.

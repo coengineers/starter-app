@@ -581,8 +581,9 @@ export async function applyMigrations(
     throw new Error("The migrations were not all applied.");
 }
 
-// The person who runs this app: member A on practice, the coach on their live app, and nobody on an
-// Everyday one. Only a coach's live app has a door. It starts shut, and later builds leave it alone.
+// The person who runs this app: member A on practice, and LIVE_OWNER_EMAIL on live. An Everyday live
+// app has nobody without it. Only a coach's live app has a door. It starts shut, and later builds
+// leave it alone.
 export async function setOwner(client, email, { door = false } = {}) {
   await client.query(
     `insert into public.app_owner as now (email, has_door, door_open) values ($1, $2, not $2)
