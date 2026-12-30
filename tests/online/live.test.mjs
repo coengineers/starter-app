@@ -230,8 +230,8 @@ function addFirst() {
     `alter table public.early_notes rename words to text;
      alter table public.early_notes add column buddy_id uuid references auth.users(id) on delete cascade;
      create policy buddy_reads on public.early_notes for select to authenticated using ((select auth.uid()) = buddy_id);
-     create function public.my_words() returns setof text language sql security definer set search_path = '' as 'select text from public.early_notes where member_id = (select auth.uid())';
-     grant execute on function public.my_words() to authenticated;`,
+     create function public.starter_test_words() returns setof text language sql security definer set search_path = '' as 'select text from public.early_notes where member_id = (select auth.uid())';
+     grant execute on function public.starter_test_words() to authenticated;`,
   );
 }
 async function isFinished() {
@@ -460,11 +460,11 @@ test("a change that adds is kept, and the tables it touches are copied first", a
   add(
     "29990101000000_notes.sql",
     `alter table public.profiles add column colour text;
-     create table public.live_notes (id uuid primary key default gen_random_uuid(), member_id uuid references public.profiles(id), words text);
-     alter table public.live_notes enable row level security;
-     insert into public.live_notes (words) values ('one'), ('two');
-     update public.live_notes set words = 'three' where words = 'two';
-     delete from public.live_notes;`,
+     create table public.starter_test_notes (id uuid primary key default gen_random_uuid(), member_id uuid references public.profiles(id), words text);
+     alter table public.starter_test_notes enable row level security;
+     insert into public.starter_test_notes (words) values ('one'), ('two');
+     update public.starter_test_notes set words = 'three' where words = 'two';
+     delete from public.starter_test_notes;`,
   );
   await build();
   const copy = await db.query("select * from live_copies.public_profiles");
@@ -484,20 +484,20 @@ test("a change that adds is kept, and the tables it touches are copied first", a
   // More records in a table that is already there are fine too.
   add(
     "29990102000000_more.sql",
-    `insert into public.live_notes (words) values ('one'), ('one');
-     create policy owner_reads on public.live_notes for select to authenticated using ((select public.is_owner()));
-     grant select on public.live_notes to authenticated;
-     create policy app_reads on public.live_notes for select to service_role using (true);
-     create policy own_profile_delete on public.profiles for delete to authenticated using ((select auth.uid()) = id and (select public.still_in()));
+    `insert into public.starter_test_notes (words) values ('one'), ('one');
+     create policy owner_reads on public.starter_test_notes for select to authenticated using ((select public.is_owner()));
+     grant select on public.starter_test_notes to authenticated;
+     create policy app_reads on public.starter_test_notes for select to service_role using (true);
+     create policy starter_test_profile_delete on public.profiles for delete to authenticated using ((select auth.uid()) = id and (select public.still_in()));
      grant delete on public.profiles to authenticated;
-     create policy own_file_update on storage.objects for update to authenticated using (bucket_id = 'private-files' and (storage.foldername(name))[1] = (select auth.uid()::text));
-     create function public.has_name() returns boolean language sql stable security definer set search_path = '' as 'select exists (select from public.profiles where id = (select auth.uid()))';
-     grant execute on function public.has_name() to authenticated;
-     create policy paid on public.live_notes as restrictive for select to authenticated using (true);
-     create function public.has_paid() returns boolean language sql stable set search_path = '' as 'select true';
-     grant execute on function public.has_paid() to authenticated;
-     insert into storage.buckets (id, name) values ('paid-files', 'paid-files');
-     create policy paid_files on storage.objects for select to authenticated using (bucket_id = 'paid-files' and (select public.has_paid()));`,
+     create policy starter_test_file_update on storage.objects for update to authenticated using (bucket_id = 'private-files' and (storage.foldername(name))[1] = (select auth.uid()::text));
+     create function public.starter_test_named() returns boolean language sql stable security definer set search_path = '' as 'select exists (select from public.profiles where id = (select auth.uid()))';
+     grant execute on function public.starter_test_named() to authenticated;
+     create policy paid on public.starter_test_notes as restrictive for select to authenticated using (true);
+     create function public.starter_test_paid() returns boolean language sql stable set search_path = '' as 'select true';
+     grant execute on function public.starter_test_paid() to authenticated;
+     insert into storage.buckets (id, name) values ('starter-test-paid-files', 'starter-test-paid-files');
+     create policy starter_test_paid_files on storage.objects for select to authenticated using (bucket_id = 'starter-test-paid-files' and (select public.starter_test_paid()));`,
   );
   // The build keeps its own notes beside its list of migrations, such as where Stripe sends messages.
   await db.query(
@@ -506,15 +506,18 @@ test("a change that adds is kept, and the tables it touches are copied first", a
   await build();
   const kept = await db.query("select from live_build.stripe_messages");
   assert.equal(kept.rowCount, 1);
-  const notes = await db.query("select from public.live_notes");
+  const notes = await db.query("select from public.starter_test_notes");
   assert.equal(notes.rowCount, 2);
 });
 
 for (const [name, sql] of [
   ["takes a column away", "alter table public.profiles drop column colour"],
   ["renames a column", "alter table public.profiles rename colour to shade"],
-  ["renames a table", "alter table public.live_notes rename to old_notes"],
-  ["takes a table away", "drop table public.live_notes"],
+  [
+    "renames a table",
+    "alter table public.starter_test_notes rename to old_notes",
+  ],
+  ["takes a table away", "drop table public.starter_test_notes"],
   [
     "changes what a column holds",
     "alter table public.profiles alter column display_name type varchar(80)",
@@ -536,7 +539,7 @@ for (const [name, sql] of [
   ],
   [
     "loses a record while moving them",
-    "create table public.spare as select * from public.live_notes limit 1; alter table public.spare enable row level security; truncate public.live_notes; insert into public.live_notes select * from public.spare",
+    "create table public.spare as select * from public.starter_test_notes limit 1; alter table public.spare enable row level security; truncate public.starter_test_notes; insert into public.starter_test_notes select * from public.spare",
   ],
   ["lets one email hold two links", "drop index public.one_link_each"],
   ["takes a rule away", "drop policy own_profile_read on public.profiles"],
@@ -598,7 +601,7 @@ for (const [name, sql, expected] of [
   [
     "anyone who saved something",
     profilesRule(
-      `exists (select from public.live_notes where member_id = ${askMe})`,
+      `exists (select from public.starter_test_notes where member_id = ${askMe})`,
     ),
     share,
   ],
@@ -620,8 +623,8 @@ for (const [name, sql, expected] of [
   ],
   [
     "members, to a function that goes round the rules",
-    "create function public.all_names() returns setof text language sql security definer set search_path = '' as 'select display_name from public.profiles where (select auth.uid()) is not null'; grant execute on function public.all_names() to authenticated",
-    /use the function all_names\(\)/,
+    "create function public.starter_test_all_names() returns setof text language sql security definer set search_path = '' as 'select display_name from public.profiles where (select auth.uid()) is not null'; grant execute on function public.starter_test_all_names() to authenticated",
+    /use the function starter_test_all_names\(\)/,
   ],
   [
     "each other's files",
@@ -647,8 +650,8 @@ for (const [name, sql, expected] of [
     "a new table over an old one",
     `create table public.everything (words text); alter table public.everything enable row level security;
      create policy new_rule on public.everything for select to authenticated using (true); grant select on public.everything to authenticated;
-     alter table public.live_notes inherit public.everything`,
-    /puts a new table over live_notes/,
+     alter table public.starter_test_notes inherit public.everything`,
+    /puts a new table over starter_test_notes/,
   ],
 ])
   test(`live stops, unchanged, when a change opens what is there to ${name}`, () =>
@@ -849,7 +852,7 @@ test("the door and joining by a link", async (t) => {
     );
   // The copy that the build took before the last change.
   await db.query(
-    "insert into live_copies.public_live_notes (member_id, words) values ($1, 'theirs'), (null, 'about them')",
+    "insert into live_copies.public_starter_test_notes (member_id, words) values ($1, 'theirs'), (null, 'about them')",
     [rows[0].user_id],
   );
   await db.query(
@@ -864,7 +867,7 @@ test("the door and joining by a link", async (t) => {
   assert.equal((await call("/files", token)).status, 401);
   const left = await db.query(
     `select (select count(*) from public.profiles where id = $1)
-       + (select count(*) from live_copies.public_live_notes)
+       + (select count(*) from live_copies.public_starter_test_notes)
        + (select count(*) from storage.objects where starts_with(name, $1::text)) as n`,
     [rows[0].user_id],
   );
@@ -929,9 +932,10 @@ test("the door and joining by a link", async (t) => {
   await db.query("insert into public.profiles values ($1, 'Friend')", [
     friend.rows[0].user_id,
   ]);
-  await db.query("insert into public.live_notes (member_id) values ($1)", [
-    friend.rows[0].user_id,
-  ]);
+  await db.query(
+    "insert into public.starter_test_notes (member_id) values ($1)",
+    [friend.rows[0].user_id],
+  );
   const old = (await signIn("friend@example.test")).client;
   assert.equal((await old.rpc("door_is_open")).data, true);
   assert.deepEqual(
@@ -949,7 +953,7 @@ test("the door and joining by a link", async (t) => {
     .upload(friend.rows[0].user_id + "/late.txt", file);
   assert.ok(late.error);
   assert.equal(await statusOf("friend@example.test"), undefined);
-  await db.query("delete from public.live_notes");
+  await db.query("delete from public.starter_test_notes");
 
   await setDoor(owner, false);
   assert.equal((await call("/files", added)).status, 403);

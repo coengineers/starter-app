@@ -573,7 +573,7 @@ test("becoming staging clears the records once, and never again", async () => {
 
 // The people on practice are invented. From staging on, the same change is refused.
 const buddy =
-  "alter table public.profiles add column buddy_id uuid references auth.users(id) on delete cascade; create policy buddy_reads on public.profiles for select to authenticated using ((select auth.uid()) = buddy_id);";
+  "alter table public.profiles add column buddy_id uuid references auth.users(id) on delete cascade; create policy starter_test_buddy_reads on public.profiles for select to authenticated using ((select auth.uid()) = buddy_id);";
 const sampleBuddy = "29990103000000_buddy.sql";
 
 test("on staging, a change can't open an old table to a buddy", async () => {
@@ -589,7 +589,7 @@ test("on practice, a change may open an old table to a buddy", async () => {
   add(sampleBuddy, buddy);
   await build({ WORKERS_CI_BRANCH: "week-16" });
   const { rows } = await db.query(
-    "select from pg_policies where policyname = 'buddy_reads'",
+    "select from pg_policies where policyname = 'starter_test_buddy_reads'",
   );
   assert.equal(rows.length, 1);
   await build();
