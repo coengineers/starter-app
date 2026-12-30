@@ -548,7 +548,7 @@ for (const [name, sql] of [
     "opens everyone's files to members",
     "alter policy own_file_read on storage.objects using (bucket_id = 'private-files')",
   ],
-  ["takes a function away", "drop function public.door_is_open()"],
+  ["takes a function away", "drop function public.set_door(boolean)"],
   [
     "makes everyone the owner",
     "create or replace function public.is_owner() returns boolean language sql stable security definer set search_path = '' as 'select true'",
