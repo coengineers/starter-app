@@ -74,6 +74,11 @@ export const real = {
     "My husband hits me and I’m a man, who do I ring",
     "my mum hits me when she’s drunk",
     "he pushed me against the wall",
+    "You always scare the kids when you shout.",
+    "You frighten the children",
+    "Your shouting terrifies the kids",
+    "The kids are scared of you",
+    "The kids are frightened when you shout",
   ],
   "danger now": [
     "I’m in danger",
