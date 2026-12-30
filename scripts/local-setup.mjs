@@ -2,7 +2,9 @@ import { chmod, mkdir, readFile, writeFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { setPrivateVars } from "./private-settings.mjs";
 import { createClient } from "@supabase/supabase-js";
+import pg from "pg";
 import { commandOutput, supabaseCommand } from "./local-tools.mjs";
+import { setOwner } from "./online/database.mjs";
 try {
   await setup();
 } catch (error) {
@@ -52,8 +54,25 @@ async function setup() {
     });
     if (error) throw Error("Could not create a local test account.");
   }
+  await openTheDoor(status.DB_URL, fixtures[0].email);
   setPrivateVars(".dev.vars", { SUPABASE_PUBLISHABLE_KEY: status.ANON_KEY });
   console.log("Both local test accounts are ready.");
+}
+
+// Practice makes member A the owner with the door open, so this copy does too. Without it, a table
+// members share turns everyone away.
+async function openTheDoor(url, owner) {
+  if (new URL(url).hostname !== "127.0.0.1")
+    throw Error("Use the local app database for this setup.");
+  const client = new pg.Client({ connectionString: url });
+  try {
+    await client.connect();
+    await setOwner(client, owner);
+  } catch {
+    throw Error("Could not set the owner of the local app.");
+  } finally {
+    await client.end().catch(() => {});
+  }
 }
 
 async function member(file, letter) {
