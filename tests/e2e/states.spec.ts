@@ -53,11 +53,20 @@ test("waiting for its settings", async ({ page }) => {
 test("practice: sign in, a wrong password, and the app itself", async ({
   page,
 }) => {
-  await as(page, { stage: "practice" });
+  // Week 15 turns the conversation on, and then help is one press away before anyone signs in.
+  await as(page, { stage: "practice", conversation: true });
+  await page.goto("/");
+  await expect(page.getByRole("button")).toHaveText([
+    "Ask for real help",
+    "Sign in",
+  ]);
+  await fitsAPhone(page);
+  await page.unroute("**/api/config");
+  await as(page, { stage: "practice", conversation: false });
   await page.goto("/");
   await expect(page.getByText(words.practice)).toBeVisible();
   await expect(page.getByText(words.signIn)).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(1);
+  await expect(page.getByRole("button")).toHaveText(["Sign in"]);
   await fitsAPhone(page);
   await signIn(page, "not-the-practice-password");
   await expect(page.getByRole("alert")).toHaveText(words.wrong);
