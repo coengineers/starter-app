@@ -9,6 +9,7 @@ import { brand } from "../../brand";
 import { config } from "../../lib/config";
 import { privateRequest } from "../../lib/client";
 import { Notice, PageHeading } from "../../ui/primitives";
+import { useMembership } from "./Membership";
 
 // How they came back from Stripe's page: with its number, or by turning back.
 const search = z.object({
@@ -141,13 +142,20 @@ function Locked({ stopped }: { stopped: boolean }) {
     return () => removeEventListener("pageshow", back);
   }, [pay.reset]);
   const busy = pay.isPending || pay.isSuccess;
+  const membership = useMembership();
+  const overdue = membership.data?.overdue;
   return (
     <>
       <PageHeading eyebrow={brand.membersEyebrow} title={brand.membersHeading}>
         {brand.membersDescription}
       </PageHeading>
       <section className="panel" aria-label="What members get">
-        {stopped && !busy && (
+        {overdue && (
+          <Notice>
+            Your last payment didn’t go through, so this part is closed.
+          </Notice>
+        )}
+        {stopped && !busy && !overdue && !membership.isPending && (
           <Notice>
             You haven’t been charged. Try again when you’re ready.
           </Notice>
@@ -164,7 +172,11 @@ function Locked({ stopped }: { stopped: boolean }) {
           disabled={busy}
           onClick={() => pay.mutate()}
         >
-          {busy ? "Opening Stripe…" : priceLabel(offer)}
+          {busy
+            ? "Opening Stripe…"
+            : overdue
+              ? "Pay it now"
+              : priceLabel(offer)}
         </button>
         <p className="field-hint">You pay on Stripe’s own page.</p>
         {pay.isError && (

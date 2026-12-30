@@ -94,6 +94,18 @@ it("a new copy builds with no rows, and names the three it needs", async () => {
   expect(openDatabase).not.toHaveBeenCalled();
 });
 
+it("the Supabase tool of today can read the settings, and so can the build's older one", () => {
+  // Today's stops at the old name for this part, and the build's stops at the new one.
+  expect(readFileSync("supabase/config.toml", "utf8")).not.toMatch(
+    /^\[(inbucket|local_smtp)\]/m,
+  );
+});
+it("a change keeps the rows it started with, so it is told to start again", async () => {
+  await build({ WORKERS_CI_BRANCH: "week-15" });
+  expect(said.join()).toContain("start a new branch");
+  expect(said.join()).not.toContain("Retry build");
+});
+
 it.each([
   ["PRACTICE_DATABASE_URL", "[YOUR-PASSWORD]", "square brackets"],
   [
@@ -221,7 +233,7 @@ it.each([
     "coach",
     { WORKERS_CI_BRANCH: "main" },
     { ...confirmed, disable_signup: true },
-    "Branch control",
+    "turn off Builds for Preview branches. If you see Branch control instead",
   ],
   [
     "anyone could join a coach's live app",

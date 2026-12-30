@@ -7,7 +7,7 @@ async function firstScreen() {
   const { config } = await import("./lib/config");
   if (config.stage === "setup") {
     const { Setup } = await import("./features/setup/Setup");
-    return <Setup missing={config.missing} />;
+    return <Setup missing={config.missing} change={config.change} />;
   }
   const { App } = await import("./App");
   return <App />;

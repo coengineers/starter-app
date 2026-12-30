@@ -4,6 +4,8 @@ import { as, fitsAPhone, signIn } from "./phone";
 // Each state a learner can meet, on the phones they are most likely to hold.
 const words = {
   setup: "Add these settings in Cloudflare, then press Retry build.",
+  setupChange:
+    "Add these settings in Cloudflare, under Previews Base, then start a new branch.",
   asleep:
     "Open Supabase, choose your project and press Resume project. Wait two minutes.",
   practice: "Practice copy. Invented people only.",
@@ -21,7 +23,7 @@ test.beforeEach(({}, info) => {
 });
 
 test("waiting for its settings", async ({ page }) => {
-  await as(page, {
+  const waiting = {
     stage: "setup",
     url: null,
     publishableKey: null,
@@ -30,7 +32,11 @@ test("waiting for its settings", async ({ page }) => {
       "PRACTICE_PUBLISHABLE_KEY",
       "PRACTICE_PASSWORD",
     ],
-  });
+  };
+  await as(page, { ...waiting, change: "week-15" });
+  await page.goto("/");
+  await expect(page.getByText(words.setupChange)).toBeVisible();
+  await as(page, waiting);
   await page.goto("/");
   await expect(
     page.getByRole("heading", { name: "Your app is online." }),
@@ -118,6 +124,37 @@ test("a session that ended says so, and pressing Sign out does not", async ({
   await page.goto("/account");
   await expect(page.getByText(words.ended)).toBeVisible();
   await fitsAPhone(page);
+});
+
+test("behind a shut door, a paying member can still stop their membership", async ({
+  page,
+}) => {
+  await as(page, { stage: "live", payments: true });
+  await page.route("**/api/me", (route) =>
+    route.fulfill({ json: { owner: false, closed: true, door: false } }),
+  );
+  const membership = {
+    status: "active",
+    periodEnd: "2027-01-27T10:00:00.000Z",
+    stops: false,
+    overdue: false,
+    price: { amount: 800, currency: "gbp", interval: "month" },
+  };
+  await page.route("**/api/payments/membership", (route) =>
+    route.fulfill({ json: membership }),
+  );
+  await page.route("**/api/payments/stop", (route) =>
+    route.fulfill({ json: { ...membership, stops: true } }),
+  );
+  await page.goto("/");
+  await signIn(page);
+  await expect(page.getByText(words.shut)).toBeVisible();
+  await expect(page.getByText("You pay £8 a month.")).toBeVisible();
+  await fitsAPhone(page);
+  await page.getByRole("button", { name: "Stop my membership" }).click();
+  await page.getByRole("button", { name: "Stop it" }).click();
+  await expect(page.getByText("You’ve stopped.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /Stop/ })).toHaveCount(0);
 });
 
 test("live: a shut door, a link to join, and the owner's People page", async ({

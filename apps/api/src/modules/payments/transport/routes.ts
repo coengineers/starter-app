@@ -25,13 +25,24 @@ stripeMessages.post("/webhook", async (c) => {
 
 // Everything below is for someone who is signed in.
 type SignedIn = AppContext & { Variables: { payments: Payments } };
-export const paidRoutes = new Hono<SignedIn>();
 const whenOn: MiddlewareHandler<SignedIn> = async (c, next) => {
   const till = payments(c.env, parseOpenConfiguration(c.env));
   if (!till) return c.json({ error: "Not found." }, 404);
   c.set("payments", till);
   await next();
 };
+
+// Ahead of the door.
+export const ownMembership = new Hono<SignedIn>();
+ownMembership.get("/membership", whenOn, async (c) =>
+  c.json(await c.get("payments").membership(c.get("services").member)),
+);
+ownMembership.post("/stop", whenOn, async (c) =>
+  c.json(await c.get("payments").stop(c.get("services").member)),
+);
+
+// Behind it.
+export const paidRoutes = new Hono<SignedIn>();
 paidRoutes.use("/payments/*", whenOn);
 paidRoutes.use("/members/*", whenOn);
 // The lock. Every address that starts /api/members is refused unless this person has paid.
@@ -42,9 +53,6 @@ paidRoutes.use("/members/*", async (c, next) => {
 });
 paidRoutes.get("/members", (c) => c.json(membersOnly));
 
-paidRoutes.get("/payments/membership", async (c) =>
-  c.json(await c.get("payments").membership(c.get("services").member)),
-);
 paidRoutes.post("/payments/checkout", async (c) => {
   // The page sends nothing. The price and the person both come from here.
   const config = parseOpenConfiguration(c.env);
@@ -71,6 +79,3 @@ paidRoutes.get("/payments/return", async (c) => {
     .comeBack(c.get("services").member, page);
   return state ? c.json({ state }) : c.json({ error: "Not found." }, 404);
 });
-paidRoutes.post("/payments/stop", async (c) =>
-  c.json(await c.get("payments").stop(c.get("services").member)),
-);

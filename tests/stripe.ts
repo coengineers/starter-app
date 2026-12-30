@@ -6,6 +6,7 @@ export const testKey = "sk_test_" + "a1B2".repeat(6);
 export const liveKey = "sk_live_" + "a1B2".repeat(6);
 export const messageSecret = "whsec_" + "c3D4".repeat(6);
 const month = 30 * 24 * 60 * 60;
+const invoicePage = "https://invoice.stripe.com/i/";
 const now = () => Math.floor(Date.now() / 1000);
 
 interface Page {
@@ -52,6 +53,8 @@ export function standInStripe() {
   const subscriptions: Subscription[] = [];
   const charges: Charge[] = [];
   const endpoints: Endpoint[] = [];
+  // The bills for renewals that failed, once they are paid or void. Until then they are open.
+  const bills = new Map<string, string>();
   const once = new Map<string, Response>();
   const asked: string[] = [];
   // Set to make every answer this one.
@@ -121,6 +124,21 @@ export function standInStripe() {
     if (path === "invoices" && method === "GET") {
       if (!fields.subscription) return { data: [] };
       const found = subscriptions.find(({ id }) => id === fields.subscription);
+      // A renewal that failed leaves a bill to pay. Once Stripe gives up, newer ones stay drafts.
+      if (!fields.status) {
+        const bill = {
+          id: "in_" + found?.id,
+          status: bills.get("in_" + found?.id) ?? "open",
+          hosted_invoice_url: invoicePage + found?.id,
+        };
+        const draft = {
+          id: "in_draft",
+          status: "draft",
+          hosted_invoice_url: null,
+        };
+        const owed = { past_due: [bill], unpaid: [draft, bill] };
+        return found && { data: owed[found.status as keyof typeof owed] ?? [] };
+      }
       return (
         found && {
           data: found.intents.slice(0, 1).map((intent) => ({
@@ -128,6 +146,11 @@ export function standInStripe() {
           })),
         }
       );
+    }
+    if (kind === "invoices" && rest[1] === "void") {
+      const known = subscriptions.some(({ id }) => "in_" + id === rest[0]);
+      if (known) bills.set(rest[0]!, "void");
+      return known ? { id: rest[0] } : undefined;
     }
     if (path === "checkout/sessions" && method === "POST") {
       const page: Page = {
@@ -209,6 +232,7 @@ export function standInStripe() {
   return {
     pages,
     subscriptions,
+    bills,
     endpoints,
     customers,
     asked,
@@ -255,6 +279,11 @@ export function standInStripe() {
           intents: [intent],
         });
       return intent;
+    },
+    payInvoice(one: Subscription) {
+      one.status = "active";
+      one.intents.unshift(id("pi"));
+      one.current_period_end = now() + month;
     },
     refund(intent: string) {
       const found = charges.find((one) => one.payment_intent === intent);

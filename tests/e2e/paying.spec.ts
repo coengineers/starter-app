@@ -70,6 +70,27 @@ test("locked, then to Stripe's page, and back without paying", async ({
   await fitsAPhone(page);
 });
 
+test("a renewal that failed is paid as it was, not bought again", async ({
+  page,
+}) => {
+  await refuse(page);
+  await membership(page, { status: "ended", overdue: true, price: null });
+  await page.goto("/members");
+  await expect(page.getByText("didn’t go through")).toBeVisible();
+  await expect(page.getByRole("button", { name: price })).toHaveCount(0);
+  await fitsAPhone(page);
+  const stripe = "https://invoice.stripe.com/i/sub_1";
+  await page.route(stripe, (route) =>
+    route.fulfill({ contentType: "text/html", body: "Stripe's page" }),
+  );
+  await answer(page, "payments/checkout", { url: stripe });
+  await page.getByRole("button", { name: "Pay it now" }).click();
+  await page.waitForURL(stripe);
+  await page.goBack();
+  await expect(page.getByRole("button", { name: "Pay it now" })).toBeEnabled();
+  await expect(page.getByText(notCharged)).toHaveCount(0);
+});
+
 test("paid: it says it is checking, and then it opens", async ({ page }) => {
   await answer(page, "payments/return?session_id=cs_test_1", {
     state: "waiting",

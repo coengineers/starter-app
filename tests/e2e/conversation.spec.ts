@@ -36,7 +36,12 @@ const sounded = "This is practice, and that sounds real.";
 // Signed in on a practice copy with the conversation on. "asked" holds what the page sent.
 async function open(
   page: Page,
-  more: { owner?: boolean; voice?: boolean; atWork?: boolean } = {},
+  more: {
+    owner?: boolean;
+    voice?: boolean;
+    atWork?: boolean;
+    payments?: boolean;
+  } = {},
 ) {
   const asked: { path: string; body: any }[] = [];
   const user = {
@@ -55,7 +60,7 @@ async function open(
       url: "http://127.0.0.1:58321",
       publishableKey: "synthetic-publishable-value",
       signUp: false,
-      payments: false,
+      payments: more.payments ?? false,
       conversation: true,
       count: true,
       voice: more.voice ?? false,
@@ -101,6 +106,20 @@ async function open(
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   return { asked, answers, user };
+}
+// Member B signs in from another tab of the same browser, and nobody signed member A out.
+async function signInElsewhere(page: Page, user: { id: string }) {
+  await page.evaluate(
+    ([a, b]) => {
+      const key = Object.keys(localStorage).find((one) =>
+        one.endsWith("-auth-token"),
+      )!;
+      const session = JSON.parse(localStorage.getItem(key)!.replaceAll(a!, b!));
+      localStorage.setItem(key, JSON.stringify(session));
+      new BroadcastChannel(key).postMessage({ event: "SIGNED_IN", session });
+    },
+    [user.id, "00000000-0000-4000-8000-000000000002"],
+  );
 }
 async function follow(page: Page, link: string) {
   await page.getByRole("button", { name: "Open navigation" }).click();
@@ -616,6 +635,114 @@ test("a call turns the microphone off however it finishes", async ({
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByLabel("Email address")).toBeVisible();
   await keptLine(whatWasKept.typed);
+});
+
+test("somebody else signs in from another tab, and nothing of the first person's stays", async ({
+  page,
+}) => {
+  const { answers, user } = await open(page);
+  await follow(page, "My account");
+  await expect(page.getByText("Your code is K7.")).toBeVisible();
+  await start(page);
+  await say(page, "You missed the handover, Sam.");
+  await expect(page.getByText("Two urgent jobs landed.")).toBeVisible();
+
+  // Member B has a different code, and signs in without member A signing out first.
+  answers["conversation/code"] = { code: "B9" };
+  await signInElsewhere(page, user);
+  await expect(page.getByText("You missed the handover, Sam.")).toHaveCount(0);
+  await expect(page.getByText("Two urgent jobs landed.")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Sam/ })).toBeVisible();
+  await follow(page, "My account");
+  await expect(page.getByText("Your code is B9.")).toBeVisible();
+});
+
+test("an answer that was for the first person never reaches the next one", async ({
+  page,
+}) => {
+  const paid = {
+    status: "active",
+    periodEnd: "2027-01-27T10:00:00.000Z",
+    stops: false,
+    overdue: false,
+    price: { amount: 800, currency: "gbp", interval: "month" },
+  };
+  // Each of these waits until member B is here.
+  let answer = () => {};
+  const held = async (path: string, json: object) => {
+    const ready = new Promise<void>((done) => (answer = done));
+    await page.route("**/api/" + path, async (route) => {
+      await ready;
+      await route.fulfill({ json });
+    });
+  };
+  const answered = (path: string) =>
+    page.waitForResponse((response) => response.url().includes(path));
+  const asking = (path: string) =>
+    page.waitForRequest((request) => request.url().includes(path));
+
+  for (const press of ["Stop", "Save"]) {
+    const { answers, user } = await open(page, { payments: true });
+    answers["payments/membership"] = paid;
+    await follow(page, "My account");
+    const path = press === "Stop" ? "payments/stop" : "trpc/saveProfile**";
+    await held(
+      path,
+      press === "Stop"
+        ? { ...paid, stops: true }
+        : [{ result: { data: { displayName: "What A typed" } } }],
+    );
+    const sent = asking(path.replace("**", ""));
+    const landed = answered(path.replace("**", ""));
+    if (press === "Stop") {
+      await page.getByRole("button", { name: "Stop my membership" }).click();
+      await page.getByRole("button", { name: "Stop it" }).click();
+    } else {
+      await page.getByLabel("Your name").fill("What A typed");
+      await page.getByRole("button", { name: "Save changes" }).click();
+    }
+    await sent;
+    await signInElsewhere(page, user);
+    await expect(page.getByLabel("Your name")).toHaveValue("Member A");
+    answer();
+    await landed;
+    await page.waitForTimeout(300);
+    await expect(page.getByLabel("Your name")).toHaveValue("Member A");
+    await expect(page.getByText("You’ve stopped.")).toHaveCount(0);
+    await page.getByRole("button", { name: "Sign out" }).click();
+    await expect(page.getByLabel("Email address")).toBeVisible();
+    await page.unrouteAll();
+  }
+
+  // Paying would take them to member A's page at Stripe. An open stop screen has to stay as well.
+  for (const stopped of [false, true]) {
+    const { answers, user } = await open(page, { payments: true });
+    answers["payments/membership"] = { ...paid, status: "ended", price: null };
+    await page.route("**/api/members", (route) =>
+      route.fulfill({ status: 403, json: { error: "Members only." } }),
+    );
+    await held("payments/checkout", { url: "https://checkout.stripe.com/c/a" });
+    await page.route("https://checkout.stripe.com/**", (route) =>
+      route.fulfill({ contentType: "text/html", body: "Member A's page" }),
+    );
+    await follow(page, "Members");
+    const sent = asking("payments/checkout");
+    const landed = answered("payments/checkout");
+    await page.getByRole("button", { name: /^£/ }).click();
+    await sent;
+    const help = page.getByRole("button", { name: "Ask for real help" });
+    if (stopped) await help.click();
+    await signInElsewhere(page, user);
+    if (!stopped)
+      await expect(page.getByRole("button", { name: /^£/ })).toBeEnabled();
+    answer();
+    await landed;
+    await page.waitForTimeout(300);
+    expect(page.url()).not.toContain("stripe.com");
+    if (stopped) await expect(words(page)).toBeVisible();
+    else await page.getByRole("button", { name: "Sign out" }).click();
+    await page.unrouteAll();
+  }
 });
 
 test("a call that never connects doesn't leave the microphone on", async ({

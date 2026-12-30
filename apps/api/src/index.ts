@@ -16,6 +16,7 @@ import {
 import { services } from "./composition";
 import { paymentKeys } from "./modules/payments/infrastructure/keys";
 import {
+  ownMembership,
   paidRoutes,
   stripeMessages,
 } from "./modules/payments/transport/routes";
@@ -141,6 +142,8 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 app.get("/api/me", me);
+// Shutting the door stops nobody's payments, so a member can always see and stop their own.
+app.route("/api/payments", ownMembership);
 app.use("/api/*", door);
 app.route("/api/people", people);
 app.route("/api/conversation", conversation);

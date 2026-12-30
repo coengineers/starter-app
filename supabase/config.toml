@@ -19,9 +19,8 @@ sql_paths = ["./seed.sql"]
 enabled = false
 [studio]
 enabled = false
-[inbucket]
-enabled = true
-port = 58324
+# Test emails are on without a part of their own here. Its name changed between versions of
+# Supabase's tool, and each version stops at the other's name.
 [storage]
 enabled = true
 file_size_limit = "2MiB"

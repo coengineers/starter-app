@@ -35,13 +35,17 @@ function words({ status, periodEnd, stops, price, overdue }: View) {
   return `${paying}Your next payment is on ${onDate(periodEnd)}.`;
 }
 
-// In My account: what they pay, when it runs to, and how to stop.
-export function Membership() {
-  const queries = useQueryClient();
-  const membership = useQuery({
+export const useMembership = () =>
+  useQuery({
     queryKey: ["membership"],
     queryFn: () => read("membership"),
   });
+
+// In My account: what they pay, when it runs to, and how to stop. It is on the closed screen too,
+// where there is nothing to buy.
+export function Membership({ shut = false }) {
+  const queries = useQueryClient();
+  const membership = useMembership();
   const [asking, setAsking] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -81,7 +85,7 @@ export function Membership() {
         </Notice>
       )}
       {now && <p>{words(now)}</p>}
-      {now?.status === "ended" && (
+      {now?.status === "ended" && !shut && (
         <Link className="secondary" to="/members">
           See what members get
         </Link>

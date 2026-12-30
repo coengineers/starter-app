@@ -17,8 +17,16 @@ export async function signOut() {
   leaving = false;
   return error;
 }
+const session = async () => (await auth.auth.getSession()).data.session;
 async function send(input: RequestInfo | URL, init?: RequestInit) {
-  const response = await fetch(input, init);
+  const asker = await session();
+  const headers = new Headers(init?.headers);
+  if (asker) headers.set("Authorization", "Bearer " + asker.access_token);
+  const response = await fetch(input, { ...init, headers });
+  // Somebody else may have signed in from another tab since. This answer isn't theirs, so nothing
+  // that was waiting for it may show it or act on it.
+  if ((await session())?.user.id !== asker?.user.id)
+    throw new Error("Somebody else is signed in now.");
   if (response.status === 401) await auth.auth.signOut({ scope: "local" });
   // The door may have been shut since this page was opened.
   if (response.status === 403)
@@ -35,24 +43,11 @@ export const api = createTRPCClient<AppRouter>({
     httpBatchLink({
       url: "/api/trpc",
       fetch: (input, init) => send(input, init as RequestInit),
-      async headers() {
-        const { data } = await auth.auth.getSession();
-        return data.session
-          ? { Authorization: "Bearer " + data.session.access_token }
-          : {};
-      },
     }),
   ],
 });
 export async function privateRequest(path: string, options: RequestInit = {}) {
-  const { data } = await auth.auth.getSession();
-  const response = await send("/api" + path, {
-    ...options,
-    headers: {
-      ...options.headers,
-      Authorization: "Bearer " + (data.session?.access_token ?? ""),
-    },
-  });
+  const response = await send("/api" + path, options);
   if (!response.ok) {
     const payload = z
       .object({ error: z.string() })

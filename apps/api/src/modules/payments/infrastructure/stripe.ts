@@ -53,6 +53,13 @@ const invoices = list(
     ),
   }),
 );
+const bills = list(
+  z.object({
+    id: z.string(),
+    status: z.string(),
+    hosted_invoice_url: z.string().nullable(),
+  }),
+);
 const page = z.object({
   id: z.string(),
   status: z.string(),
@@ -113,6 +120,13 @@ export function stripeClient(
     return found;
   }
 
+  async function billsOf(subscription: string) {
+    const found = await ask(bills, "GET", "invoices", {
+      subscription,
+      limit: "100",
+    });
+    return found?.data ?? [];
+  }
   async function closePages(customer: string) {
     const found = await ask(list(page), "GET", "checkout/sessions", {
       customer,
@@ -250,7 +264,23 @@ export function stripeClient(
         }
       );
     },
+    async latestBill(subscription) {
+      // Newest first. Only paying the newest opens a subscription again, so an older bill is never
+      // offered: they would pay and still be shut out.
+      const newest = (await billsOf(subscription)).find(
+        ({ status }) => status !== "void",
+      );
+      return {
+        paid: newest?.status === "paid",
+        page: newest?.status === "open" ? newest.hosted_invoice_url : null,
+      };
+    },
     async cancel(id) {
+      // The bills go first. A cancelled subscription isn't listed any more, so if this stopped half
+      // way, the next try wouldn't find what it left.
+      for (const { id: bill, status } of await billsOf(id))
+        if (["open", "uncollectible"].includes(status))
+          await ask(made, "POST", `invoices/${bill}/void`);
       await ask(made, "DELETE", "subscriptions/" + id);
     },
     async cancelAtPeriodEnd(id) {

@@ -5,7 +5,6 @@ import { randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 
-const inbox = "http://127.0.0.1:58324/api/v1/";
 const mails = z.object({
   messages: z.array(
     z.object({
@@ -16,6 +15,7 @@ const mails = z.object({
 });
 async function emailedLink(
   request: APIRequestContext,
+  inbox: string,
   email: string,
   type: "signup" | "recovery",
 ) {
@@ -51,6 +51,7 @@ test("someone joins by a link in an email, and gets back in the same way", async
   const statusOutput = commandOutput(supabaseCommand(), "status", "-o", "json");
   if (!statusOutput) throw Error("Start the local database and try again.");
   const status = JSON.parse(statusOutput);
+  const inbox = status.MAILPIT_URL + "/api/v1/";
   const email = "recovery-" + Date.now() + "@example.test";
   const password = randomBytes(24).toString("base64url");
   const signIn = async (words: string) => {
@@ -69,7 +70,7 @@ test("someone joins by a link in an email, and gets back in the same way", async
       .getByRole("button", { name: "Create account", exact: true })
       .click();
     await expect(page.getByRole("status")).toContainText("Check your email");
-    await page.goto(await emailedLink(request, email, "signup"));
+    await page.goto(await emailedLink(request, inbox, email, "signup"));
     await expect(
       page.getByRole("heading", { name: brand.homePanelFirst, exact: false }),
     ).toBeVisible();
@@ -80,7 +81,7 @@ test("someone joins by a link in an email, and gets back in the same way", async
     await expect(page.getByRole("status")).toContainText(
       "check your email for a recovery link",
     );
-    await page.goto(await emailedLink(request, email, "recovery"));
+    await page.goto(await emailedLink(request, inbox, email, "recovery"));
     const replacement = randomBytes(24).toString("base64url");
     await page.getByLabel("New password", { exact: true }).fill(replacement);
     await page

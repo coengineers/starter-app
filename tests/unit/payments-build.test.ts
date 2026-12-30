@@ -208,6 +208,7 @@ it.each([
   "customers",
   "subscriptions",
   "checkout/sessions",
+  "invoices",
   "webhook_endpoints",
 ])("stops at a key that can't write %s", async (part) => {
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>

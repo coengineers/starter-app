@@ -41,7 +41,9 @@ This guide counts in weeks. On the 26-day challenge, read Week 14 as Day 14, Wee
 ## Keys
 
 - Never ask for, read or print a key. Keys never go in a chat, the code or a log.
-- If a row is missing, name it and say where it goes: Cloudflare, their app, **Settings**, **Build**, **Build variables and secrets**. Then they press **Retry build**.
+- If a row is missing, name it and say where it goes: Cloudflare, their app, **Settings**, **Builds**, then **Variables and secrets** in the **Production** tab, and the same again in **Previews Base**. Each tab keeps its own list, so `PRACTICE_PASSWORD`, `PRACTICE_PUBLISHABLE_KEY` and `PRACTICE_DATABASE_URL` go in both. **Runtime variables and secrets** is a different list, and the app can't use anything there. Then they press **Deployments**, **View build history**, the three dots beside the top build, and **Retry build**.
+- A change that is already open keeps the rows it started with, so a new row and **Retry build** don't reach it. Put the same work on a new branch, open a new pull request and close the old one.
+- An older app in Cloudflare has no tabs there. It shows **Branch control**, and one list called **Build variables and secrets** for main and every change.
 - If they paste a key, say: "Please replace that key now. I haven't used it." Then give the page where they do it.
 - Only `modules/payments` and `modules/people` may name the database secret key. The app reads any key with `appKey()`.
 

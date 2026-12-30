@@ -272,9 +272,59 @@ describe("what a member may open", () => {
       status: "ended",
       overdue: true,
     });
-    // Paying again can't leave two running.
-    await till().checkout(a, home);
+  });
+  it("a failed renewal is paid at its own price, and turning back loses nothing", async () => {
+    await join(a);
+    const [first] = stripe.subscriptions;
+    first!.status = "past_due";
+    // The price has gone up since they joined.
+    const now = till({ ...monthly, amount: 1200 });
+    const url = await now.checkout(a, home);
+    expect(first!.status).toBe("past_due");
+    expect(url).toBe("https://invoice.stripe.com/i/" + first!.id);
+    expect(stripe.pages).toHaveLength(1);
+    stripe.payInvoice(first!);
+    expect(await now.mayEnter(a)).toBe(true);
+    expect(await now.membership(a)).toMatchObject({ price: { amount: 800 } });
+    expect(stripe.subscriptions).toHaveLength(1);
+  });
+  it("a bill paid a moment ago keeps the membership, and nothing new is offered", async () => {
+    await join(a);
+    const [first] = stripe.subscriptions;
+    // Paid, and Stripe hasn't opened the subscription again yet.
+    first!.status = "past_due";
+    stripe.bills.set("in_" + first!.id, "paid");
+    expect(await till().checkout(a, home)).toBe(home + "/members");
+    expect(first!.status).toBe("past_due");
+    expect(stripe.pages).toHaveLength(1);
+  });
+  it.each(["stop", "leave"] as const)(
+    "after %s, the bill for a failed renewal can't be paid for nothing",
+    async (how) => {
+      await join(a);
+      const [first] = stripe.subscriptions;
+      first!.status = "past_due";
+      // The first try fails as the subscription is cancelled. The next still finds the bill.
+      const cancelling = (init: RequestInit) => init.method === "DELETE";
+      vi.stubGlobal("fetch", async (url: string, init: RequestInit) =>
+        cancelling(init)
+          ? Response.json({}, { status: 500 })
+          : stripe.fetch(url, init),
+      );
+      const go = () => (how === "stop" ? till().stop(a) : till().leave(a.id));
+      await expect(go()).rejects.toThrow();
+      vi.stubGlobal("fetch", stripe.fetch);
+      await go();
+      expect(first!.status).toBe("canceled");
+      expect(stripe.bills.get("in_" + first!.id)).toBe("void");
+    },
+  );
+  it("a bill that wouldn't open it again is never offered, and joining again can't leave two running", async () => {
+    await join(a);
+    stripe.subscriptions[0]!.status = "unpaid";
+    expect(await till().checkout(a, home)).toContain("checkout.stripe.com");
     expect(stripe.subscriptions[0]!.status).toBe("canceled");
+    expect(stripe.pages.at(-1)!.status).toBe("open");
   });
   it("a refund closes it, and Stripe won't take the next payment", async () => {
     const { intent } = await join(a);
@@ -449,6 +499,55 @@ describe("what a member may open", () => {
     const calls = stripe.asked.slice(first);
     expect(calls.filter((call) => call.startsWith("GET "))).toHaveLength(6);
     expect(calls.filter((call) => call.startsWith("POST "))).toHaveLength(1);
+  });
+  it("a member can see and stop their membership while the door is shut", async () => {
+    await join(a);
+    const saved = (await memory.store.find(a.id))!;
+    const row = {
+      member_id: a.id,
+      stripe_customer_id: saved.customer,
+      status: saved.status,
+      period_end: saved.periodEnd,
+      stops: saved.stops,
+      updated_at: saved.checkedAt.toISOString(),
+    };
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      vi.advanceTimersByTime(1);
+      if (url.includes("/auth/v1/user")) return Response.json(a);
+      // Shut, and they don't run the app.
+      if (url.includes("/rpc/")) return Response.json(false);
+      if (url.includes("/rest/v1/memberships")) {
+        if (init.method === "PATCH")
+          Object.assign(row, JSON.parse(String(init.body)));
+        return Response.json([row]);
+      }
+      return stripe.fetch(url, init);
+    });
+    const shut = {
+      ...live,
+      APP_COURSE: "coach",
+      STRIPE_SECRET_KEY: liveKey,
+    };
+    const ask = (path: string, method = "GET") =>
+      app.request(
+        home + "/api" + path,
+        { method, headers: { Authorization: "Bearer a" } },
+        shut,
+      );
+    const before = await ask("/payments/membership");
+    expect(before.status).toBe(200);
+    expect(await before.json()).toMatchObject({ stops: false });
+    const stopped = await ask("/payments/stop", "POST");
+    expect(stopped.status).toBe(200);
+    // Now or at the end of what they paid for: payments.json says which.
+    expect(stripe.subscriptions[0]).not.toMatchObject({
+      status: "active",
+      cancel_at_period_end: false,
+    });
+    // Everything else stays shut.
+    expect((await ask("/members")).status).toBe(403);
+    expect((await ask("/payments/checkout", "POST")).status).toBe(403);
+    expect((await ask("/files")).status).toBe(403);
   });
   it("nobody pays twice, and only one page can be paid", async () => {
     await till().checkout(a, home);

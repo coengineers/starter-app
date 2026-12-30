@@ -135,6 +135,12 @@ export function App() {
       // Somebody new may have said nothing out loud. A session that ended by itself could still be
       // the same person, so that waits until somebody else signs in.
       const somebodyNew = next && next.user.id !== who.current;
+      // They signed in from another tab, so nobody signed out here first. Nothing that was read for
+      // the last person may stay. The pages start again too, by the key below.
+      if (somebodyNew && who.current) {
+        queryClient.clear();
+        setPretendUsed(false);
+      }
       if (somebodyNew || (event === "SIGNED_OUT" && choseToLeave()))
         spoken.current = false;
       if (next) who.current = next.user.id;
@@ -213,7 +219,7 @@ export function App() {
         ) : (
           <SessionContext.Provider value={session}>
             <DoorContext.Provider value={door}>
-              <QueryClientProvider client={queryClient}>
+              <QueryClientProvider key={session?.user.id} client={queryClient}>
                 <RouterProvider router={router} />
               </QueryClientProvider>
             </DoorContext.Provider>

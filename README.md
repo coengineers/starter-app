@@ -20,7 +20,15 @@ Open the merged pull request. Press **Revert**, then merge the new one it makes.
 
 ## Your keys
 
-Keys go in one place: Cloudflare, your app, **Settings**, **Build**, **Build variables and secrets**. Never paste one into a chat.
+Keys go in Cloudflare and nowhere else. Never paste one into a chat.
+
+1. Open your app's **Settings** and find **Builds**. It has two tabs, **Production** and **Previews Base**.
+2. In **Production**, find **Variables and secrets** and press **Add**. Choose **Secret**, paste the name and the value, and save.
+3. Do the same in **Previews Base**. Each tab keeps its own list, so every row goes in both.
+
+**Runtime variables and secrets** is a different list. Your app can't use anything you put there.
+
+If you see **Branch control** instead of two tabs, put each row in **Build variables and secrets**, once.
 
 | Row                        | Where you get it                                                    |
 | -------------------------- | ------------------------------------------------------------------- |
@@ -30,7 +38,9 @@ Keys go in one place: Cloudflare, your app, **Settings**, **Build**, **Build var
 | `PRACTICE_SECRET_KEY`      | Supabase, **API Keys**. From Week 17                                |
 | `STRIPE_TEST_KEY`          | Stripe, in test mode, **API keys**. From Week 17                    |
 
-After a change to a row, press **Retry build**.
+After a change to a row, press **Deployments**, then **View build history**. Press the three dots beside the top build, then **Retry build**.
+
+A change that is already open keeps the rows it started with, and **Retry build** won't give it a new one. Ask your assistant to put it on a new branch.
 
 ## Your live app
 
@@ -42,7 +52,7 @@ To go back a version, open the live app in Cloudflare, then **Deployments**. Pre
 
 | What you see                                | What to do                                                                        |
 | ------------------------------------------- | --------------------------------------------------------------------------------- |
-| The app names some settings                 | Add those rows in Cloudflare, then press **Retry build**                          |
+| The app names some settings                 | Add those rows, then press **Retry build**. For a change, start a new branch      |
 | Your practice database may be asleep        | Open Supabase, choose your project and press **Resume project**. Wait two minutes |
 | A build failed                              | Your main address has not changed. Tell your assistant                            |
 | Your practice records were made fresh       | A change was undone, so practice started again. Sign in as before                 |

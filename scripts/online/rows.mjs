@@ -1,4 +1,5 @@
-// The rows a learner adds in Cloudflare: Settings, Build, Build variables and secrets.
+// The rows a learner adds in Cloudflare: Settings, Builds, then Variables and secrets in both the
+// Production and the Previews Base tab.
 // `appName` is what the running app calls a key it needs. A row without one never leaves the build.
 // Stripe's has its own way in: payments.mjs passes it on once paying can work.
 // Nothing here may print or return a value inside a sentence.

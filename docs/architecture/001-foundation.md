@@ -26,7 +26,7 @@ Cloudflare builds every branch. `scripts/online/prepare.mjs` runs first:
 
 Main and every change share one practice database, so only one change is open at a time. A change may add to what main put there, but not alter it or take it away. `practice_build.parts` is the list. Practice is made fresh when a merged change is undone, when a dropped one is in the way, and once when the main address becomes staging.
 
-Making it fresh clears only what this app's migrations made and the practice people, by name. If the build finds anything else, it stops and clears nothing. Someone who typed an email into the sign-up and never confirmed it stops only the clearing that makes practice into staging. The `practice_build` schema is its record.
+Making it fresh clears only what this app's migrations made and the practice people, by name. If the build finds anything else, it stops and clears nothing. The clearing, the migrations and the practice people go in together, so if any of them fails, practice stays as it was. Someone who typed an email into the sign-up and never confirmed it stops only the clearing that makes practice into staging. The `practice_build` schema is its record.
 
 ## The live app
 
@@ -37,7 +37,7 @@ It is a second Worker with its own Supabase project, and it builds only the bran
 - A change that only adds may still open an old table. The next part says what is stopped.
 - The tables a change touches are copied to the `live_copies` schema first. Members can't reach it. The next such change replaces the copies. Removing someone empties the copies.
 
-A coach's live app has sign-ups off and a door that starts shut. `app_owner` holds one email, from `LIVE_OWNER_EMAIL`. While the door is shut, the API answers nobody else. Someone with an account can still ask Supabase directly, so the policies on a table that members share check the door as well. The owner makes a link for one email. It works once, for seven days, and only its hash is kept. Opening it makes the account, with the database secret key. A new link for someone who is already in sets a new password. Removing someone stops their payments, shuts them out, then deletes their files and their account, which takes their records with it. If Stripe doesn't answer, nothing is removed and the owner is told. If a table keeps their records, the owner is told. An account that was there before its link is left alone, and the owner is told that too.
+A coach's live app has sign-ups off and a door that starts shut. `app_owner` holds one email, from `LIVE_OWNER_EMAIL`. While the door is shut, the API answers nobody else, except that a member can still see their own membership and stop it. Someone with an account can still ask Supabase directly, so the policies on a table that members share check the door as well. The owner makes a link for one email. It works once, for seven days, and only its hash is kept. Opening it makes the account, with the database secret key. A new link for someone who is already in sets a new password. Removing someone stops their payments, shuts them out, then deletes their files and their account, which takes their records with it. If Stripe doesn't answer, nothing is removed and the owner is told. If a table keeps their records, the owner is told. An account that was there before its link is left alone, and the owner is told that too.
 
 Someone who was removed can hold their old pass for up to an hour. The app refuses it. So do files, and tables that check the door. Until it runs out they can still ask Supabase directly for records of their own that a table has kept. They can reach nobody else's.
 
@@ -66,8 +66,9 @@ A member pays on Stripe's own page, so no card number reaches this app. `modules
 - The server sets the price, the member and the way back. The page sends nothing.
 - A membership changes in one way only. The server asks Stripe how that member's payments stand now, and writes that down. So a message that is late, repeated or out of order can't open or close anything wrongly. A message counts only if Stripe signed it in the last five minutes.
 - An answer that says closed is checked with Stripe before anyone is refused. One that says open is checked again after an hour on live, and after a minute elsewhere. While Stripe is down, an open membership stands until what was paid for runs out.
-- A failed renewal closes the paid part at once. Paying again cancels the old subscription first.
+- A failed renewal closes the paid part at once. Paying again opens Stripe's own page for that bill, so they keep the subscription and the price they joined at. If paying that bill wouldn't open it again, the old subscription is cancelled and a new one offered.
 - Giving back the last payment in full closes it and cancels the subscription, so no later payment is taken. A part refund closes nothing.
+- Cancelling a subscription cancels its unpaid bills first, so nobody can pay one for nothing.
 - Removing someone closes Stripe's pages and cancels their subscription first. If they pay in that moment, Stripe's message about it cancels the new one. Each customer in Stripe is marked with the app that added them, so one that another app added is left alone.
 - A test key never runs on live, nor a live key anywhere else. The build refuses it, and so does the app.
 

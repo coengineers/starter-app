@@ -141,6 +141,16 @@ async function practice({ root, say, online, worker, change, values }) {
         plan,
         made,
         change,
+        people: async () => {
+          await makeMembers(
+            client,
+            shown === "staging"
+              ? [...practiceMembers, tester]
+              : practiceMembers,
+            values.PRACTICE_PASSWORD,
+          );
+          await setOwner(client, practiceMembers[0]);
+        },
       });
       if (gone) {
         say("Your practice records were made fresh.");
@@ -148,14 +158,15 @@ async function practice({ root, say, online, worker, change, values }) {
           `Cleared: ${gone.records} records, ${gone.files} files and ${gone.people} practice people.`,
         );
       }
-      await makeMembers(
-        client,
-        shown === "staging" ? [...practiceMembers, tester] : practiceMembers,
-        values.PRACTICE_PASSWORD,
-      );
-      await setOwner(client, practiceMembers[0]);
-    } catch {
-      throw partReady("practice");
+    } catch (error) {
+      if (!plan.fresh) throw partReady("practice");
+      // Making practice fresh is all or nothing, so sign-in and the records are still there. A line
+      // that drops as it is saved has its own words.
+      throw error instanceof Stop
+        ? error
+        : new Stop(
+            "Your practice records couldn't be made fresh, so nothing was changed. Press Retry build. If it stops here again, paste this line to your assistant and ask what to try next.",
+          );
     }
     paymentKeys = await setUpPayments(client, {
       say,
@@ -181,7 +192,7 @@ async function live({ root, say, online, worker, change, values }) {
   let paymentKeys;
   if (change)
     throw new Stop(
-      "This is your live app, and it builds only the branch called live. In Cloudflare, open this app's Settings, then Build, then Branch control. Choose live and clear Enable Preview Builds. Your live app was not changed.",
+      "This is your live app, and it builds only the branch called live. In Cloudflare, open this app's Settings and find Builds. It has two tabs. In Production, choose the branch called live. In Previews Base, turn off Builds for Preview branches. If you see Branch control instead, choose live there and turn off Enable Preview Builds. Your live app was not changed.",
     );
   if (!online.course)
     throw new Stop('In online.json, "course" must be "everyday" or "coach".');
@@ -249,14 +260,17 @@ export async function prepare({ env, root, say }) {
   const { values, missing, wrong, ready } = readRows(app, env, online.course);
   wrong.forEach(say);
   if (!ready) {
+    // A new live app builds main until its branch is chosen, and must still show this page.
+    const waiting = app === "live" ? null : change;
     writeSettings(root, {
       app,
-      // A new live app builds main until its branch is chosen, and must still show this page.
-      change: app === "live" ? null : change,
+      change: waiting,
       vars: { APP_ENV: "setup", APP_MISSING: missing },
     });
     say(
-      `Your app is online. Add these settings in Cloudflare, then press Retry build: ${missing.join(", ")}.`,
+      waiting
+        ? `This change needs these settings: ${missing.join(", ")}. Add them in Cloudflare, under Previews Base, then start a new branch. This one keeps the settings it started with.`
+        : `Your app is online. Add these settings in Cloudflare, then press Retry build: ${missing.join(", ")}.`,
     );
     return;
   }

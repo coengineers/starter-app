@@ -196,6 +196,61 @@ test("Week 14, a change in Week 16, staging in Week 19, and one more change", as
   await build("main", { stage: "staging" });
   await works("member-a@example.test");
 });
+test("staging cut off part way leaves practice as it was, with sign-in", async () => {
+  await start();
+  await build("main");
+  await works("member-a@example.test");
+  // The push fails.
+  writeFileSync(cut, "before anything");
+  await build("main", { stage: "staging" }).catch(() => {});
+  rmSync(cut);
+  await works("member-a@example.test");
+
+  // The last step fails, after everything else has gone in.
+  await start();
+  await build("main");
+  await works("member-a@example.test");
+  const { rows } = await db.query("select mood from public.moods");
+  await db.query(`create function extensions.refuse() returns trigger language plpgsql as 'begin raise exception $$no$$; end';
+    create trigger refuse before insert on auth.users for each row when (new.email = 'tester@example.test') execute function extensions.refuse();`);
+  try {
+    await assert.rejects(
+      build("main", { stage: "staging" }),
+      /nothing was changed/,
+    );
+  } finally {
+    await db.query("drop function extensions.refuse() cascade");
+  }
+  assert.deepEqual(
+    (await db.query("select mood from public.moods")).rows,
+    rows,
+  );
+  await works("member-a@example.test");
+  await build("main", { stage: "staging" });
+  await works("tester@example.test");
+});
+test("a line that drops as staging is saved never says nothing was changed", async () => {
+  await start();
+  await build("main");
+  const { query } = pg.Client.prototype;
+  pg.Client.prototype.query = async function (...asked) {
+    const answer = await query.apply(this, asked);
+    // Saved, but the build never hears so.
+    if (asked[0] === "commit")
+      await query.call(this, "select pg_terminate_backend(pg_backend_pid())");
+    return answer;
+  };
+  try {
+    await assert.rejects(build("main", { stage: "staging" }), {
+      message: /may or may not have saved.+safe/,
+      partWay: true,
+    });
+  } finally {
+    pg.Client.prototype.query = query;
+  }
+  await build("main", { stage: "staging" });
+  await works("tester@example.test");
+});
 for (const course of ["coach", "everyday"])
   test(`live in Week 21, ${course}, and one more change`, async () => {
     await start();

@@ -52,6 +52,12 @@ export interface Stripe {
   page(
     id: string,
   ): Promise<{ memberId: string | null; paid: boolean; openedAt: Date } | null>;
+  // The one bill that opens this subscription again: whether it is paid, and where to pay it.
+  // It has no page when paying it wouldn't.
+  latestBill(
+    subscription: string,
+  ): Promise<{ paid: boolean; page: string | null }>;
+  // Its unpaid bills go too, so nobody can pay one for nothing.
   cancel(subscription: string): Promise<void>;
   cancelAtPeriodEnd(subscription: string): Promise<void>;
 }
@@ -153,6 +159,14 @@ export function paymentsService(
       // Two checks can share a timestamp. A paid answer still counts if its save lost the tie.
       if (isOpen(now.row) || isOpen(membershipFrom(now.purchases)))
         return origin + "/members";
+      // A renewal that failed is paid as it was, so they keep their price and there is only ever one.
+      for (const { subscription, paid, refunded } of now.purchases) {
+        if (!subscription || paid || refunded) continue;
+        const bill = await stripe.latestBill(subscription);
+        // Paid a moment ago, and Stripe is about to open it again. A new one would charge them twice.
+        if (bill.paid) return origin + "/members";
+        if (bill.page) return bill.page;
+      }
       // Anything left over could take money later, beside the new one.
       await cancel(now.purchases);
       return stripe.openPage({

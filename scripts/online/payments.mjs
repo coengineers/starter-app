@@ -15,10 +15,10 @@ const events = [
 // whether the key would be allowed.
 const jobs = [
   ["GET", "charges?limit=1"],
-  ["GET", "invoices?limit=1"],
   ["POST", "customers/none"],
   ["POST", "subscriptions/none"],
   ["POST", "checkout/sessions/none/expire"],
+  ["POST", "invoices/none/void"],
   ["POST", "webhook_endpoints/none"],
 ];
 
@@ -78,7 +78,7 @@ function stripe(key, row) {
       );
     if (response.status === 403)
       throw new Stop(
-        `The key in ${row} isn't allowed to do enough. In Stripe, under API keys, give it Write for Customers, Checkout Sessions, Subscriptions and Webhook Endpoints, and Read for Charges and Invoices. Then press Retry build.`,
+        `The key in ${row} isn't allowed to do enough. In Stripe, under API keys, give it Write for Customers, Checkout Sessions, Invoices, Subscriptions and Webhook Endpoints, and Read for Charges. Then press Retry build.`,
       );
     return response;
   }

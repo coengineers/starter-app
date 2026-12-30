@@ -437,7 +437,7 @@ function runSupabase(root, ...args) {
 }
 
 // The tool that applies migrations is fetched before anything changes, so a bad connection can't
-// leave practice empty.
+// leave a database part ready.
 export function fetchTool(root) {
   if (!runSupabase(root, "--version"))
     throw new Stop(
@@ -445,15 +445,54 @@ export function fetchTool(root) {
     );
 }
 
-// Makes the change for real. Gives back how much was cleared, or null.
+// All of it goes in, or none of it does.
+async function together(client, work) {
+  await client.query("begin");
+  let saving = false;
+  try {
+    await work();
+    saving = true;
+    await client.query("commit");
+  } catch (error) {
+    const connected = await client.query("rollback").then(
+      () => true,
+      () => false,
+    );
+    // The database may have saved it all and been cut off before it could say so.
+    if (!saving || connected) throw error;
+    const unsure = new Stop(
+      "The line to your database dropped at the last step, so this may or may not have saved. Press Retry build. It's safe to run again.",
+    );
+    unsure.partWay = true;
+    throw unsure;
+  }
+}
+
+// Runs the migrations as the trial just did, in the transaction that cleared practice. Supabase's
+// tool has a connection of its own, so if it stopped, practice would be left with no sign-in.
+async function runMigrations(client, { waiting, onMain }) {
+  for (const migration of waiting) {
+    await tryMigration(client, migration);
+    await client.query("reset role");
+    await client.query("reset all");
+    // Where Supabase's tool looks to see what has run.
+    await client.query(
+      "insert into supabase_migrations.schema_migrations (version, name, statements) values ($1, $2, array[$3])",
+      [migration.version, migration.file.slice(15, -4), migration.sql],
+    );
+  }
+  await noteFiles(client, { waiting, app: "practice", onMain });
+}
+
+// Makes the change for real. "people" makes the practice people. Gives back how much was cleared,
+// or null.
 export async function keep(
   client,
   root,
-  { toolUrl, migrations, plan, made, change },
+  { toolUrl, migrations, plan, made, change, people },
 ) {
-  await client.query("begin");
   let gone = null;
-  try {
+  await together(client, async () => {
     await client.query(
       `create schema if not exists practice_build;
        create table if not exists practice_build.migrations (version text primary key, hash text not null, on_main boolean not null);
@@ -480,11 +519,13 @@ export async function keep(
     // This mark stays for good, so becoming staging clears the records once and never again.
     if (plan.staging && !plan.cleared)
       await client.query("insert into practice_build.cleared select now()");
-    await client.query("commit");
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
-  }
+    if (plan.fresh) {
+      await runMigrations(client, { waiting: plan.waiting, onMain: !change });
+      await keepParts(client, { whole: plan.whole, change });
+      await people();
+    }
+  });
+  if (plan.fresh) return gone;
   await applyMigrations(client, root, {
     toolUrl,
     migrations,
@@ -493,7 +534,18 @@ export async function keep(
     onMain: !change,
   });
   await keepParts(client, { whole: plan.whole, change });
+  await together(client, people);
   return gone;
+}
+
+// A file that never ran can still be corrected. Never take a new hash for one that ran.
+async function noteFiles(client, { waiting, app, onMain }) {
+  for (const { version, hash } of waiting)
+    await client.query(
+      `insert into ${app}_build.migrations as kept (version, hash, on_main) values ($1, $2, $3)
+       on conflict (version) do update set hash = excluded.hash, on_main = kept.on_main or excluded.on_main`,
+      [version, hash, onMain],
+    );
 }
 
 // The build records the intended file first. Only Supabase's separate history marks it applied.
@@ -502,13 +554,7 @@ export async function applyMigrations(
   root,
   { toolUrl, migrations, waiting, app, onMain },
 ) {
-  // A file that never ran can still be corrected. Never take a new hash for one that ran.
-  for (const { version, hash } of waiting)
-    await client.query(
-      `insert into ${app}_build.migrations as kept (version, hash, on_main) values ($1, $2, $3)
-       on conflict (version) do update set hash = excluded.hash, on_main = kept.on_main or excluded.on_main`,
-      [version, hash, onMain],
-    );
+  await noteFiles(client, { waiting, app, onMain });
   const pushed =
     !waiting.length ||
     runSupabase(
@@ -546,21 +592,20 @@ export async function setOwner(client, email, { door = false } = {}) {
   );
 }
 
+// Run it in a transaction.
 export async function makeMembers(client, emails, password) {
-  await client.query("begin");
-  try {
-    await client.query(
-      "create extension if not exists pgcrypto with schema extensions",
+  await client.query(
+    "create extension if not exists pgcrypto with schema extensions",
+  );
+  for (const email of emails) {
+    const found = await client.query(
+      "select id, encrypted_password = extensions.crypt($2, encrypted_password) as same from auth.users where email = $1 and not is_sso_user",
+      [email, password],
     );
-    for (const email of emails) {
-      const found = await client.query(
-        "select id, encrypted_password = extensions.crypt($2, encrypted_password) as same from auth.users where email = $1 and not is_sso_user",
-        [email, password],
-      );
-      let id = found.rows[0]?.id;
-      if (!id) {
-        const made = await client.query(
-          `insert into auth.users (
+    let id = found.rows[0]?.id;
+    if (!id) {
+      const made = await client.query(
+        `insert into auth.users (
              instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
              raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
              confirmation_token, recovery_token, email_change, email_change_token_new,
@@ -571,37 +616,32 @@ export async function makeMembers(client, emails, password) {
              '{"provider":"email","providers":["email"]}', '{}', pg_catalog.now(), pg_catalog.now(),
              '', '', '', '', '', '', '', ''
            ) returning id`,
-          [email, password],
-        );
-        id = made.rows[0].id;
-      } else {
-        await client.query(
-          "update auth.users set email_confirmed_at = coalesce(email_confirmed_at, pg_catalog.now()), banned_until = null, deleted_at = null where id = $1",
-          [id],
-        );
-        if (!found.rows[0].same) {
-          // A new practice password signs everyone out who used the old one.
-          await client.query(
-            "update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)), updated_at = pg_catalog.now() where id = $1",
-            [id, password],
-          );
-          await client.query("delete from auth.sessions where user_id = $1", [
-            id,
-          ]);
-        }
-      }
+        [email, password],
+      );
+      id = made.rows[0].id;
+    } else {
       await client.query(
-        `insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+        "update auth.users set email_confirmed_at = coalesce(email_confirmed_at, pg_catalog.now()), banned_until = null, deleted_at = null where id = $1",
+        [id],
+      );
+      if (!found.rows[0].same) {
+        // A new practice password signs everyone out who used the old one.
+        await client.query(
+          "update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)), updated_at = pg_catalog.now() where id = $1",
+          [id, password],
+        );
+        await client.query("delete from auth.sessions where user_id = $1", [
+          id,
+        ]);
+      }
+    }
+    await client.query(
+      `insert into auth.identities (id, provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
          select pg_catalog.gen_random_uuid(), $1::uuid::text, $1::uuid,
            pg_catalog.jsonb_build_object('sub', $1::uuid::text, 'email', $2::text, 'email_verified', true),
            'email', pg_catalog.now(), pg_catalog.now(), pg_catalog.now()
          where not exists (select from auth.identities where user_id = $1::uuid and provider = 'email')`,
-        [id, email],
-      );
-    }
-    await client.query("commit");
-  } catch (error) {
-    await client.query("rollback").catch(() => {});
-    throw error;
+      [id, email],
+    );
   }
 }
