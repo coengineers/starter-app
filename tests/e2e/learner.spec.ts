@@ -42,7 +42,11 @@ test("learner signs in, changes their name, keeps a private file and signs out",
     page.getByRole("heading", { name: brand.homePanelFirst, exact: false }),
   ).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
-  await page.getByRole("link", { name: brand.accountCardLink }).click();
+  // The card with exactly these words. Another card may mention them.
+  await page
+    .getByRole("link")
+    .filter({ has: page.getByText(brand.accountCardLink, { exact: true }) })
+    .click();
   await page.getByLabel("Your name").fill("Alex Example");
   await page.getByRole("button", { name: "Save changes" }).click();
   await expect(page.getByRole("status")).toContainText(

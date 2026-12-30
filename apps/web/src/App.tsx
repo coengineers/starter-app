@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { flushSync } from "react-dom";
 import type { Session } from "@supabase/supabase-js";
 import { QueryClientProvider } from "@tanstack/react-query";
+import type { MadeUpPerson } from "../../../packages/contracts/src";
+import type { Risk } from "../../../packages/safety/src";
 import {
   createRootRoute,
   createRoute,
@@ -103,10 +105,12 @@ export function App() {
   const [ended, setEnded] = useState(false);
   const [asleep, setAsleep] = useState(false);
   const [stop, setStop] = useState<{
-    sounded: boolean;
+    why: Risk;
     spoken: boolean;
+    person: MadeUpPerson | null;
   } | null>(null);
   const spoken = useRef(false);
+  const person = useRef<MadeUpPerson | null>(null);
   const who = useRef<string>(undefined);
   const [pretendUsed, setPretendUsed] = useState(false);
   const checkAsleep = useCallback(async () => {
@@ -142,8 +146,9 @@ export function App() {
   const door = useMemo(() => ({ ended, checkAsleep }), [ended, checkAsleep]);
   const practice = useMemo(
     () => ({
-      openStop: (sounded: boolean) =>
-        setStop({ sounded, spoken: spoken.current }),
+      openStop: (why: Risk) =>
+        setStop({ why, spoken: spoken.current, person: person.current }),
+      person,
       spokeAloud: () => {
         spoken.current = true;
       },
@@ -152,45 +157,69 @@ export function App() {
     }),
     [pretendUsed],
   );
-  // The stop screen takes the place of the whole app, so the practice is gone from the page. Home is
-  // made ready behind it, and Back has nothing to bring up again.
+  // In a practice, the stop screen takes the place of the whole app, so the practice is gone from the
+  // page. Home is made ready behind it, and Back has nothing to bring up again. Anywhere else, the page
+  // waits behind it with whatever they had typed, so Back mustn't move it.
   useEffect(() => {
     if (!stop) return;
+    if (!stop.person)
+      return router.history.block({
+        blockerFn: () => true,
+        enableBeforeUnload: false,
+      });
     goHome();
     void router.load();
   }, [stop]);
   const leaveStop = useCallback(() => {
-    goHome();
+    if (stop?.person) goHome();
     flushSync(() => setStop(null));
-  }, []);
-  if (stop) return <StopScreen {...stop} leave={leaveStop} />;
+    document.getElementById("main-content")?.focus();
+  }, [stop]);
+  const practiseAgain = () => {
+    person.current = stop?.person ?? null;
+    // The pages have to be back first. The router can't move while they're gone.
+    flushSync(() => setStop(null));
+    void router.navigate({ to: "/practise", replace: true });
+  };
+  const stopScreen = stop && (
+    <StopScreen
+      why={stop.why}
+      spoken={stop.spoken}
+      leave={leaveStop}
+      again={stop.person ? practiseAgain : undefined}
+    />
+  );
+  if (stop?.person) return stopScreen;
   const joining = location.pathname === "/join";
   return (
     <PracticeContext.Provider value={practice}>
-      <StageStrip />
-      {/* The pages outside the app have no bar of their own to put it in. */}
-      {config.conversation && !loading && (asleep || joining || !session) && (
-        <div className="help-bar">
-          <AskForHelp />
-        </div>
-      )}
-      {asleep ? (
-        <Asleep retry={checkAsleep} />
-      ) : loading ? (
-        <p className="startup" role="status">
-          Opening your app…
-        </p>
-      ) : joining ? (
-        <Join />
-      ) : (
-        <SessionContext.Provider value={session}>
-          <DoorContext.Provider value={door}>
-            <QueryClientProvider client={queryClient}>
-              <RouterProvider router={router} />
-            </QueryClientProvider>
-          </DoorContext.Provider>
-        </SessionContext.Provider>
-      )}
+      {stopScreen}
+      <div hidden={Boolean(stop)}>
+        <StageStrip />
+        {/* The pages outside the app have no bar of their own to put it in. */}
+        {config.conversation && !loading && (asleep || joining || !session) && (
+          <div className="help-bar">
+            <AskForHelp />
+          </div>
+        )}
+        {asleep ? (
+          <Asleep retry={checkAsleep} />
+        ) : loading ? (
+          <p className="startup" role="status">
+            Opening your app…
+          </p>
+        ) : joining ? (
+          <Join />
+        ) : (
+          <SessionContext.Provider value={session}>
+            <DoorContext.Provider value={door}>
+              <QueryClientProvider client={queryClient}>
+                <RouterProvider router={router} />
+              </QueryClientProvider>
+            </DoorContext.Provider>
+          </SessionContext.Provider>
+        )}
+      </div>
     </PracticeContext.Provider>
   );
 }

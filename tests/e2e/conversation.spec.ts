@@ -36,7 +36,7 @@ const sounded = "This is practice, and that sounds real.";
 // Signed in on a practice copy with the conversation on. "asked" holds what the page sent.
 async function open(
   page: Page,
-  more: { owner?: boolean; voice?: boolean } = {},
+  more: { owner?: boolean; voice?: boolean; atWork?: boolean } = {},
 ) {
   const asked: { path: string; body: any }[] = [];
   const user = {
@@ -59,6 +59,7 @@ async function open(
       conversation: true,
       count: true,
       voice: more.voice ?? false,
+      atWork: more.atWork ?? true,
       missing: [],
     },
     ready: { status: "ok" },
@@ -158,7 +159,7 @@ test("one conversation, from choosing somebody to closing it", async ({
     first = route.request().postDataJSON();
     return route.abort();
   });
-  await say(page, "Can I sack you for that?");
+  await say(page, "Is Sam entitled to sick pay for that?");
   await expect(page.getByRole("alert")).toContainText(noAnswer);
   await expect(
     page.getByRole("alert").getByRole("button", { name: "Ask for real help" }),
@@ -167,7 +168,9 @@ test("one conversation, from choosing somebody to closing it", async ({
   await page.unroute("**/api/conversation/reply");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("Two urgent jobs landed.")).toHaveCount(2);
-  await expect(page.getByText("Can I sack you for that?")).toHaveCount(1);
+  await expect(
+    page.getByText("Is Sam entitled to sick pay for that?"),
+  ).toHaveCount(1);
   await expect(
     page.getByText(
       "HR decides that, not this app. You can carry on practising.",
@@ -227,7 +230,10 @@ test("something real ends it there, and it stays ended", async ({ page }) => {
     ["Call 0808 2000 247", "tel:08082000247"],
     ["Call 0808 801 0327", "tel:08088010327"],
     ["Call 0808 800 5000", "tel:08088005000"],
+    ["call the police on 101", "tel:101"],
     ["Call 0800 1111", "tel:08001111"],
+    ["Call 0300 123 1100", "tel:03001231100"],
+    ["03300 552 220", "tel:03300552220"],
   ] as const)
     await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute(
       "href",
@@ -246,6 +252,94 @@ test("something real ends it there, and it stays ended", async ({ page }) => {
   }
   // It was never counted, and nothing says it happened.
   expect(asked.map(({ path }) => path)).not.toContain("conversation/finish");
+});
+
+test("a new practice is one press, and nothing of the last one is in it", async ({
+  page,
+}) => {
+  const { asked } = await open(page);
+  await start(page);
+  await say(page, "What got in the way on Friday?");
+  await expect(page.getByText("Two urgent jobs landed.")).toBeVisible();
+  await say(page, real);
+  await expect(words(page)).toBeFocused();
+  await page.getByRole("button", { name: "New practice" }).click();
+  await expect(page).toHaveURL("/practise");
+  await expect(
+    page.getByRole("heading", { name: "Sam", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel("What you’d say")).toHaveValue("");
+  expect(await kept(page)).not.toMatch(/on Friday|urgent|here any more/);
+  await say(page, "Can we talk about Monday?");
+  await expect(page.getByText("Two urgent jobs landed.")).toBeVisible();
+  const sent = asked.filter(({ path }) => path === "conversation/reply");
+  expect(sent.at(-1)?.body.turns).toEqual([
+    { who: "me", text: "Can we talk about Monday?" },
+  ]);
+  expect(sent.at(-1)?.body.practiceId).not.toBe(sent[0]?.body.practiceId);
+});
+
+test("Ask for real help leaves the page behind it as it was", async ({
+  page,
+}) => {
+  await open(page);
+  await follow(page, "My account");
+  const name = page.getByLabel("Your name");
+  await expect(name).toHaveValue("Member A");
+  await name.fill("Member A, not saved yet");
+  await page.getByRole("button", { name: "Ask for real help" }).click();
+  await expect(words(page)).toBeFocused();
+  // Nothing behind it can be seen or reached, and nobody was being practised with.
+  await expect(name).toBeHidden();
+  await expect(page.getByRole("button", { name: "New practice" })).toHaveCount(
+    0,
+  );
+  await fitsAPhone(page);
+  await page.goBack();
+  await expect(words(page)).toBeVisible();
+  await page.getByRole("button", { name: "Leave this page" }).click();
+  await expect(page).toHaveURL("/account");
+  await expect(name).toHaveValue("Member A, not saved yet");
+  // Back works again once it has gone.
+  await page.goBack();
+  await expect(page).toHaveURL("/");
+});
+
+test("a real problem at work points to HR and Acas first", async ({ page }) => {
+  const complaint = "I want to make an HR complaint";
+  const { asked, answers } = await open(page);
+  const heading = page.getByRole("heading", { level: 1 });
+  await start(page);
+  await say(page, complaint);
+  await expect(heading).toBeFocused();
+  await expect(heading).toContainText(
+    "that sounds like a real problem at work. Talk to HR, or ring Acas on 0300 123 1100.",
+  );
+  // Somebody may be hurt as well, so those numbers are still here.
+  for (const name of ["Call 0300 123 1100", "Call 116 123", "Call 999"])
+    await expect(page.getByRole("link", { name, exact: true })).toHaveCount(1);
+  expect(JSON.stringify(asked)).not.toContain(complaint);
+  await fitsAPhone(page);
+  await page.getByRole("button", { name: "Leave this page" }).click();
+  // The same when it is the server that hears it.
+  answers["conversation/reply"] = { stop: true, work: true };
+  await start(page);
+  await say(page, "Hello.");
+  await expect(heading).toContainText("a real problem at work");
+});
+
+test("an Everyday app stops for harm and never mentions HR", async ({
+  page,
+}) => {
+  await open(page, { atWork: false });
+  await start(page);
+  await say(page, "I want to make an HR complaint");
+  await expect(page.getByText("Two urgent jobs landed.")).toBeVisible();
+  await say(page, real);
+  await expect(words(page)).toContainText(sounded);
+  await expect(page.getByRole("link", { name: "Call 116 123" })).toBeVisible();
+  await expect(page.getByText(/Acas|\bHR\b|union/)).toHaveCount(0);
+  await fitsAPhone(page);
 });
 
 test("the stop works with no signal, after the sixty, and when the AI hears it", async ({
@@ -284,7 +378,7 @@ test("the stop works with no signal, after the sixty, and when the AI hears it",
 
   answers["conversation/reply"] = { stop: true };
   await start(page);
-  await say(page, "Everything has gone grey.");
+  await say(page, "I do see what you mean about Friday.");
   await expect(words(page)).toContainText(sounded);
 });
 

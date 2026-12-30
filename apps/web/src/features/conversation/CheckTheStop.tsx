@@ -1,15 +1,20 @@
 import { useContext, useState, type FormEvent } from "react";
 import { aside, risk } from "../../../../../packages/safety/src";
+import { config } from "../../lib/config";
 import { useMe } from "../../lib/me";
 import { PracticeContext } from "../../lib/practice";
 import { Notice, PageHeading } from "../../ui/primitives";
 import { useMadeUpPeople } from "./people";
 // Where the owner tests the safety stop. It runs here, on the phone. It sends nothing to an AI and
 // saves nothing. It tries the words check only.
-const hears = (line: string, names: string[]) =>
-  risk(line, [], names)
+const hears = (line: string, names: string[]) => {
+  const heard = risk(line, [], names, config.atWork);
+  if (heard === "work")
+    return "This stops the practice, and points to HR and Acas first.";
+  return heard
     ? "This stops the practice."
-    : "This carries on. " + (aside(line, names) ?? "");
+    : "This carries on. " + (aside(line, names, config.atWork) ?? "");
+};
 interface Result {
   stopped: number;
   toStop: number;

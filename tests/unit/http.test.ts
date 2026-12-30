@@ -89,6 +89,7 @@ it("a change answers its own page", async () => {
     conversation: false,
     count: false,
     voice: false,
+    atWork: true,
     missing: [],
   });
 });
@@ -105,6 +106,7 @@ it("an app waiting for its settings names them and does nothing else", async () 
     conversation: false,
     count: false,
     voice: false,
+    atWork: true,
     missing: ["PRACTICE_PASSWORD"],
   });
   for (const path of ["/api/ready", "/api/files", "/api/trpc/profile"])

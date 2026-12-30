@@ -122,7 +122,8 @@ export const replyInput = z.object({
     .refine((turns) => turns.at(-1)?.who === "me"),
 });
 export const replyOutput = z.union([
-  z.object({ stop: z.literal(true) }),
+  // `work` when it was a real problem at work, so the stop screen puts HR and Acas first.
+  z.object({ stop: z.literal(true), work: z.literal(true).optional() }),
   z.object({ text: z.string().min(1) }),
 ]);
 export const callInput = z.object({

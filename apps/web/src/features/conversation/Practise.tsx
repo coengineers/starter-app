@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import type { MadeUpPerson, Turn } from "../../../../../packages/contracts/src";
 import { brand } from "../../brand";
 import { privateRequest } from "../../lib/client";
 import { config } from "../../lib/config";
+import { PracticeContext } from "../../lib/practice";
 import { Notice, PageHeading } from "../../ui/primitives";
 import { Call } from "./Call";
 import { useMadeUpPeople } from "./people";
@@ -19,13 +20,24 @@ type Scene =
   | { step: "after"; person: MadeUpPerson; turns: Turn[]; note?: string };
 
 export function Practise() {
-  const [scene, setScene] = useState<Scene>({ step: "choose" });
+  const { person: practisingWith } = useContext(PracticeContext);
+  const [scene, setScene] = useState<Scene>(() =>
+    practisingWith.current
+      ? { step: "typing", person: practisingWith.current }
+      : { step: "choose" },
+  );
   const people = useMadeUpPeople();
   // Each step is a new page to a screen reader, and starts at its top.
   useEffect(() => {
     window.scrollTo(0, 0);
     document.getElementById("main-content")?.focus();
   }, [scene.step]);
+  useEffect(() => {
+    practisingWith.current = scene.step === "choose" ? null : scene.person;
+    return () => {
+      practisingWith.current = null;
+    };
+  }, [scene, practisingWith]);
   if (scene.step === "choose")
     return (
       <>

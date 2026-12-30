@@ -11,7 +11,11 @@ export const whatWasKept = {
 };
 // No hours, because the services' own pages wouldn't open. Add them once a person has read them there.
 export const worriedAboutAChild = {
-  nspcc:
-    "NSPCC Helpline, for adults. If nobody answers, call the police on 101. If a child is in danger now, call 999.",
+  // The middle part is the link, so it is wide enough to tap.
+  nspcc: [
+    "NSPCC Helpline, for adults. If nobody answers, ",
+    "call the police on 101",
+    ". If a child is in danger now, call 999.",
+  ],
   childline: "Childline, for children and young people. Free.",
 };

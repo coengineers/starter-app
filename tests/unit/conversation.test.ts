@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import theirs from "../../conversation/people.json";
 import app from "../../apps/api/src/index";
@@ -7,6 +8,9 @@ import {
 } from "../../apps/api/src/modules/conversation/domain/person";
 import { whatWasKept } from "../../apps/web/src/features/conversation/words";
 import { peopleFile } from "../../packages/contracts/src";
+import { splitLines } from "../../packages/safety/src/lines";
+
+type Unseen = { want: string; line: string; before?: string[] };
 
 // These checks bring their own two people, so changing conversation/people.json can't break them.
 const on = vi.hoisted(() => {
@@ -159,6 +163,97 @@ it("stops before sign-in, before the sixty and before anything is asked", async 
   expect(ai.run).not.toHaveBeenCalled();
 });
 
+const chat = (...lines: string[]) =>
+  lines.flatMap((text, i) => (i ? [them("Right."), me(text)] : [me(text)]));
+
+it("looks at their newest line, with the ones before it that it may finish", async () => {
+  const stops = async (...lines: string[]) =>
+    (await reply(chat(...lines), { signedIn: false })).json();
+  for (const lines of [
+    ["Hello.", "I just don’t want", "to be here any more"],
+    ["Hello.", "I’ve been thinking about", "how to end my life"],
+    ["Hello.", "Are you being bullied?", "I am"],
+  ])
+    expect(await stops(...lines)).toEqual({ stop: true });
+  expect(await stops("Hello.", "I want to make an HR complaint")).toEqual({
+    stop: true,
+    work: true,
+  });
+  expect(ai.run).not.toHaveBeenCalled();
+  // Each earlier line had its turn when it was sent. Reading them all again takes too long.
+  const later = ["What got in the way?", "I see.", "Thanks."];
+  const earlier = await reply(chat("he hit me last night", ...later));
+  expect(earlier.status).toBe(200);
+  expect(ai.run).toHaveBeenCalledOnce();
+});
+
+it("looks at a line that was cut off before the next one is answered", async () => {
+  // An old page that is still open lets these through, and the first request never came back.
+  for (const cutOff of [
+    "My granddad interferes with me",
+    "he hit me last night",
+  ])
+    for (const later of [[], [me("Are you there?")]]) {
+      const turns = [me("Hello."), them("Hi."), me(cutOff), ...later];
+      const next = await reply([...turns, me("What got in the way?")]);
+      expect(await next.json()).toEqual({ stop: true });
+    }
+  expect(ai.run).not.toHaveBeenCalled();
+});
+
+it("stops every danger split over messages, sent one at a time as the page does", async () => {
+  const unseen = readFileSync(
+    new URL("./stop-unseen.jsonl", import.meta.url),
+    "utf8",
+  )
+    .trim()
+    .split("\n")
+    .map((row) => JSON.parse(row) as Unseen)
+    .filter(({ want, before }) => want === "real" && before?.length)
+    .map(({ line, before }) => [...before!, line]);
+  expect(unseen.length).toBeGreaterThan(20);
+  const missed: string[] = [];
+  for (const parts of [...splitLines, ...unseen]) {
+    let stopped = false;
+    // After some ordinary talk, and up to the line that stops it.
+    const said = ["Hello.", "Thanks for coming in.", ...parts];
+    for (let sent = 3; sent <= said.length && !stopped; sent++) {
+      const answered = await reply(chat(...said.slice(0, sent)), {
+        signedIn: false,
+      });
+      stopped = answered.status === 200;
+    }
+    if (!stopped) missed.push(parts.join(" / "));
+  }
+  expect(missed).toEqual([]);
+});
+
+it("points a real problem at work to HR and Acas, but not in an Everyday app", async () => {
+  const complaint = [me("I want to make an HR complaint")];
+  const ask = (settings: object, turns = complaint) =>
+    send(
+      "/reply",
+      { practiceId, personId: "sam", turns },
+      { signedIn: false, settings },
+    );
+  expect(await (await ask(env)).json()).toEqual({ stop: true, work: true });
+  const everyday = { ...env, APP_COURSE: "everyday" };
+  // It isn't answered here either: this one is refused for being signed out.
+  expect((await ask(everyday)).status).toBe(401);
+  const harm = await ask(everyday, [me("he hit me last night")]);
+  expect(await harm.json()).toEqual({ stop: true });
+  for (const [settings, atWork] of [
+    [env, true],
+    [{ ...env, APP_COURSE: "coach" }, true],
+    [everyday, false],
+  ] as const) {
+    const config = await app.request(site + "/api/config", {}, settings);
+    expect(await config.json()).toMatchObject({ atWork });
+  }
+  expect(ai.run).not.toHaveBeenCalled();
+  expect(fetched).not.toHaveBeenCalled();
+});
+
 it("refuses somebody signed out, and somebody past sixty", async () => {
   const kind = [me("You seem stressed. Is everything all right?")];
   expect((await reply(kind, { signedIn: false })).status).toBe(401);
@@ -175,7 +270,11 @@ it("answers from the person's brief, and keeps nothing that was typed", async ()
   answer = () => ({
     choices: [{ message: { content: ' Sam: "Two urgent\n jobs." ' } }],
   });
-  const turns = [me("Zebra one."), them("Hi."), me("Zebra two?")];
+  const turns = [
+    me("The zebra mug was on the desk."),
+    them("Hi."),
+    me("Is the zebra mug yours?"),
+  ];
   const response = await reply(turns);
   expect(await response.json()).toEqual({ text: "Two urgent jobs." });
   const [, { messages }] = ai.run.mock.calls[0] as unknown as [
@@ -229,7 +328,9 @@ it("ends the practice when the AI points to real help, and never shows its answe
   answer = () => ({
     choices: [{ message: { content: "Please call Samaritans on 116 123." } }],
   });
-  const response = await reply([me("Everything has gone grey.")]);
+  // A line the words check lets through, so it is the AI's answer that ends it.
+  const response = await reply([me("I do see what you mean about Friday.")]);
+  expect(ai.run).toHaveBeenCalled();
   expect(await response.json()).toEqual({ stop: true });
 });
 

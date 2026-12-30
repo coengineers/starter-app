@@ -10,6 +10,8 @@ const publicConfig = z.object({
   conversation: z.boolean(),
   count: z.boolean(),
   voice: z.boolean(),
+  // A coach for work, not an Everyday app. Only then does the stop screen name HR and Acas.
+  atWork: z.boolean(),
   missing: z.array(z.string()),
 });
 const response = await fetch("/api/config");

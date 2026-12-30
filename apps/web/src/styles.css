@@ -1182,6 +1182,11 @@ main {
 .stop-screen p {
   color: var(--text);
 }
+.stop-ways-out {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
 .stop-calls {
   display: flex;
   flex-wrap: wrap;

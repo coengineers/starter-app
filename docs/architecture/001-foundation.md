@@ -85,11 +85,15 @@ Its tables and four functions are in the starter from the first build, even whil
 
 The safety stop reads each line three ways:
 
-1. The phone looks for words that sound real before a line is sent. This works with no signal.
+1. The phone checks a line before it is sent. A list knows harm by name, and a table of numbers weighs the rest of the line with the two before it. This works with no signal and uses no AI.
 2. The server looks again, ahead of sign-in, the sixty a day and the door.
 3. The AI is told to drop the part and point to Samaritans if somebody sounds in danger. If it does, its answer isn't shown and the practice ends.
 
-It misses things. On 25 real lines from somebody who hadn't seen the list, an early version stopped 13 and offered help on 3. That is why Ask for real help is on every page. The stop screen replaces the whole app, so nothing of the practice is left behind it.
+A real problem at work stops it too, and puts HR and Acas first. An Everyday app leaves that out.
+
+It misses things. On 380 invented lines from two writers who hadn't seen the rules, it missed 5. The version before it missed 269. It also stops some ordinary lines: 10 of 92, where the old one stopped none. That is why Ask for real help is on every page.
+
+Talking out loud is different. ElevenLabs hears the words first, and the phone checks each line as it comes back. The stop screen replaces the whole app, so nothing of the practice is left behind it.
 
 ## Limits
 

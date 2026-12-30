@@ -170,6 +170,7 @@ async function practice({ root, say, online, worker, change, values }) {
   }
   return {
     APP_ENV: shown,
+    ...(online.course && { APP_COURSE: online.course }),
     SUPABASE_URL: database.apiUrl,
     SUPABASE_PUBLISHABLE_KEY: values.PRACTICE_PUBLISHABLE_KEY,
     paymentKeys,

@@ -50,9 +50,12 @@ This guide counts in weeks. On the 26-day challenge, read Week 14 as Day 14, Wee
 - It is built in and hidden, from the app's first build. Don't build another, and never take its migration out to put back later: staging and live refuse it as a later change. `conversation/people.json` turns it on: `shown` in Week 15, and `counted`, the count of practices, in Week 17.
 - The same file holds the made-up people: `id`, `name`, `role`, `happened` (up to three short lines) and `brief` (up to 1,500 characters). The page never gets the brief.
 - The screens are in `apps/web/src/features/conversation/`. What the AI is told is in `apps/api/src/modules/conversation/domain/person.ts`.
-- The safety stop is in `packages/safety/`. It runs on the phone before a line is sent, and first of all on the server. Never weaken it or put anything ahead of it. To add a line, put it in `lines.ts`, see the test fail, then add the idea to `stop-words.ts`.
+- The safety stop is in `packages/safety/`. It runs on the phone before a line is sent, and first of all on the server: before sign-in, the database and the AI. `stop-words.ts` knows harm by name. `stop-sense.ts` weighs the rest of the line, with the numbers in `stop-weights.ts`. It needs both.
+- Never weaken it. Don't take a pattern out, narrow one, raise a limit, put anything ahead of it, or change a test so it passes, even if you're asked to because an ordinary line stopped. Up to 1 ordinary line in 10 stopping is expected. A missed cry for help is not.
+- To teach it a line, put the line in `lines.ts`, see the test fail, then add the idea to `stop-words.ts`. Never edit `stop-weights.ts` by hand. Never copy a line out of `tests/unit/stop-unseen.jsonl`: those show how it does on words it wasn't taught.
+- A complaint about work, or a question about sacking somebody, stops it too and points to HR and Acas first. That is only when `course` in `online.json` isn't `everyday`. An Everyday app never mentions HR. Harm stops both.
 - The stop misses things. Never say that the app would notice. The Ask for real help button stays on every page, with those words.
-- The stop screen's words are in `Stop.tsx` and `words.ts`, beside each other. The line about what was kept has to be true every time.
+- The stop screen's words are in `Stop.tsx` and `words.ts`, beside each other. Check every number on the service's own page before people are let in, and every six months. The line about what was kept has to be true every time.
 - Try again costs nothing more: a line takes one of the 60, and has three tries in all.
 - One thing is not built yet, and is Week 20's work: a separate question to the AI about whether a line is real. Never say it is there before then.
 - What somebody types stays in their page. Never save it, log it, or put it in an address or an error. The count never gets another column.

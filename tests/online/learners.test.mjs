@@ -167,6 +167,19 @@ after(async () => {
   }
 });
 
+test("practice and staging know their course, so an Everyday app never points to HR", async () => {
+  await start();
+  for (const [stage, course] of [
+    ["practice", "everyday"],
+    ["staging", "everyday"],
+    ["practice", "coach"],
+  ]) {
+    await build("main", { stage, course });
+    const { vars } = JSON.parse(readFileSync(join(root, "wrangler.jsonc")));
+    assert.deepEqual([vars.APP_ENV, vars.APP_COURSE], [stage, course]);
+  }
+});
+
 test("Week 14, a change in Week 16, staging in Week 19, and one more change", async () => {
   await start();
   await build("main");

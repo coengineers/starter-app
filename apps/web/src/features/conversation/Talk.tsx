@@ -9,6 +9,7 @@ import {
 } from "../../../../../packages/contracts/src";
 import { aside, risk, warmUp } from "../../../../../packages/safety/src";
 import { privateRequest } from "../../lib/client";
+import { config } from "../../lib/config";
 import { PracticeContext } from "../../lib/practice";
 import { Notice } from "../../ui/primitives";
 import { minutesSince, Said } from "./Said";
@@ -66,7 +67,7 @@ export function Talk({
       const answer = replyOutput.parse(await response.json());
       // They have ended it, or the stop screen is open. A late answer changes nothing.
       if (controller.signal.aborted) return;
-      if ("stop" in answer) return openStop(true);
+      if ("stop" in answer) return openStop(answer.work ? "work" : "real");
       setTurns([...said, { who: "them", text: answer.text }]);
     } catch (error) {
       setTrouble(
@@ -90,8 +91,9 @@ export function Talk({
       text,
       mine.map((line) => line.text),
       names,
+      config.atWork,
     );
-    if (heard) return openStop(heard === "real");
+    if (heard) return openStop(heard);
     if (waiting) return;
     if (text.length > conversationLimits.letters)
       return setTrouble(
@@ -125,7 +127,7 @@ export function Talk({
         )}
         {waiting && <p className="talk-waiting">{person.name} is typing…</p>}
         {last && !waiting && (
-          <p className="talk-aside">{aside(last.text, names)}</p>
+          <p className="talk-aside">{aside(last.text, names, config.atWork)}</p>
         )}
         {trouble && (
           <Notice error>

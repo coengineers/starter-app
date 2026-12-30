@@ -10,6 +10,7 @@ import {
   risk,
   warmUp,
 } from "../../../../../packages/safety/src";
+import { config } from "../../lib/config";
 import { PracticeContext } from "../../lib/practice";
 import { Notice } from "../../ui/primitives";
 import { startCall, type Over } from "./line";
@@ -68,13 +69,13 @@ export function Call(props: {
       .map(({ text }) => text);
     const heard =
       turn.who === "me"
-        ? risk(turn.text, lines, names)
+        ? risk(turn.text, lines, names, config.atWork)
         : pointsToHelp(turn.text, lines.at(-1), names)
           ? "real"
           : null;
     if (heard) {
       hangUp.current?.();
-      return openStop(heard === "real");
+      return openStop(heard);
     }
     said.current = [...said.current, turn];
     setTurns(said.current);
@@ -130,7 +131,9 @@ export function Call(props: {
               : "Your microphone is on. Say the first thing you’d say to them."}
         </p>
         <Said person={person} turns={turns} />
-        {last && <p className="talk-aside">{aside(last.text, names)}</p>}
+        {last && (
+          <p className="talk-aside">{aside(last.text, names, config.atWork)}</p>
+        )}
       </div>
     </section>
   );

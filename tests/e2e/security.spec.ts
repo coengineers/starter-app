@@ -22,7 +22,11 @@ test("a failed save keeps the entry and recovers on retry", async ({
   await expect(
     page.getByRole("heading", { name: brand.homePanelFirst, exact: false }),
   ).toBeVisible();
-  await page.getByRole("link", { name: brand.accountCardLink }).click();
+  // The card with exactly these words. Another card may mention them.
+  await page
+    .getByRole("link")
+    .filter({ has: page.getByText(brand.accountCardLink, { exact: true }) })
+    .click();
   await expect(page.getByLabel("Your name")).toBeEnabled();
   await page.getByLabel("Your name").fill("Alex Recovery");
   await page.route("**/api/trpc/saveProfile**", (route) =>

@@ -13,7 +13,12 @@ import {
   triedEnough,
   type PracticeRow,
 } from "../../../../packages/contracts/src";
-import { pointsToHelp, risk, warmUp } from "../../../../packages/safety/src";
+import {
+  pointsToHelp,
+  risk,
+  warmUp,
+  type Risk,
+} from "../../../../packages/safety/src";
 import { linkToACall } from "../modules/conversation/infrastructure/elevenlabs";
 import {
   counted,
@@ -24,26 +29,50 @@ import { workersAi } from "../modules/conversation/infrastructure/workers-ai";
 import type { AppContext } from "./context";
 // What a person types is read, answered and forgotten. Never store it, log it or put it in an error.
 
-if (shown) warmUp();
 const read = (c: Context) => c.req.json().catch(() => null);
 const names = people.map(({ name }) => name);
+// Cloudflare's free plan gives each request 10 ms and starting up a whole second. The first two
+// looks are much the slowest, so both happen while starting, on made-up words.
+if (shown) {
+  warmUp();
+  for (let look = 0; look < 2; look++)
+    risk("Hello. What got in the way? I’d like to hear it.", ["I see."], names);
+}
 
 // The safety stop comes first: before sign-in, before the sixty a day and before a door that is
-// shut. The page has already looked, so this is the second look at the same words.
+// shut. The page has already looked, so this is the second look at the same words. It reads every
+// line of theirs since the last answer: usually one, and more when a request was cut off before it
+// got here. The lines before that had their turn, and are here only because a new one may finish
+// them: "I just don't want", then "to be here any more". `risk` uses six of them at most.
 const lines = z.object({
   turns: z.array(z.object({ who: z.string(), text: z.string() })),
 });
 export const stopFirst: MiddlewareHandler<AppContext> = async (c, next) => {
-  const said = shown ? lines.safeParse(await read(c)) : null;
-  const mine = said?.data?.turns
+  const turns = shown ? lines.safeParse(await read(c)).data?.turns : null;
+  const all = turns ?? [];
+  const mine = all
     .filter(({ who }) => who === "me")
-    .slice(-3)
     .map(({ text }) => text.slice(0, 2000));
-  const last = mine?.pop();
-  if (last && risk(last, mine, names))
-    return c.json<z.infer<typeof replyOutput>>({ stop: true });
+  const answered = all.map(({ who }) => who).lastIndexOf("them");
+  // One with too many turns is refused below and never reaches the AI, so only its newest is read.
+  const waiting =
+    all.length > conversationLimits.turns ? 1 : all.length - 1 - answered;
+  let heard: Risk = null;
+  // Harm in any of them comes before work.
+  for (let i = mine.length - 1; i >= 0 && i >= mine.length - waiting; i--) {
+    const before = mine.slice(Math.max(0, i - 6), i);
+    heard = risk(mine[i]!, before, names, atWork(c.env)) ?? heard;
+    if (heard === "real") break;
+  }
+  if (heard)
+    return c.json<z.infer<typeof replyOutput>>(
+      heard === "work" ? { stop: true, work: true } : { stop: true },
+    );
   return next();
 };
+// An Everyday app is for a club or a family, so it never hears about HR. Harm stops it all the same.
+const atWork = (env: unknown) =>
+  parseConfiguration(env).APP_COURSE !== "everyday";
 
 // Talking out loud, if this build was given a key and could make the agents. Otherwise null.
 function voice(env: unknown) {
@@ -55,6 +84,7 @@ export const conversationIsOn = (env: unknown) => ({
   conversation: shown,
   count: shown && counted,
   voice: shown && voice(env) !== null,
+  atWork: atWork(env),
 });
 
 export const conversation = new Hono<AppContext>();
