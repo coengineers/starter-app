@@ -221,7 +221,7 @@ async function live({ root, say, online, worker, change, values }) {
         online.course === "coach" || settings.mailer_autoconfirm === false;
       if (values.LIVE_OWNER_EMAIL && !proves)
         say(
-          `Nobody can open the screens only you should see yet, because email confirmation is off. In Supabase, open Authentication, then the Email provider, turn on Confirm email and press Save. Next, join your live app, sign out, and sign back in with your own password. If you can't, delete the account with your email in Supabase, under Authentication, then Users, and join again. Then press Retry build.`,
+          `Nobody can open the screens only you should see yet, because email confirmation is off. In Supabase, open Authentication, then the Email provider, turn on Confirm email and press Save. Next, join your live app, sign out, and sign back in with your own password. If you can't, don't reset it. Delete the account with your email in Supabase, under Authentication, then Users, and join again. Then press Retry build.`,
         );
       await setOwner(client, (proves && values.LIVE_OWNER_EMAIL) || null, {
         door: online.course === "coach",
