@@ -81,8 +81,8 @@ export function YourCode() {
     <section className="panel password-panel">
       <h2>Your code is {code.data}.</h2>
       <p>
-        The person who runs this app sees this code beside each practice, and
-        never your name.
+        The person who runs this app sees this code beside each practice, not
+        your name. They could still look up whose it is.
       </p>
     </section>
   );
