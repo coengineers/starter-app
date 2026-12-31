@@ -30,7 +30,7 @@
     "@trpc/client": "11.19.0",
     "@trpc/server": "11.19.0",
     "drizzle-orm": "0.45.2",
-    "hono": "4.13.16",
+    "hono": "4.13.27",
     "lucide-react": "1.47.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
